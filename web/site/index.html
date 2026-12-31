@@ -4,55 +4,56 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Game Engine Foundations</title>
-<link rel="stylesheet" href="style.css">
+<meta name="description" content="Five games you can play in the browser, made on a C++ engine.">
+<link rel="preload" href="fonts/jersey-10.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=2">
 </head>
-<body>
-<main>
+<body class="home" style="--accent: #5ef2df">
+<div id="backdrop" aria-hidden="true"></div>
+
+<header>
   <h1>Game Engine Foundations</h1>
-  <p>Games I made for CSC 581, on a C++ engine I built with Dilip and Swetha. They all run in
-  the browser. You'll need a keyboard.</p>
+  <p>Games I made for CSC 581, on a C++ engine I built with Dilip and Swetha.</p>
+  <a href="https://github.com/smruthibt/game-engine-foundations">Code on GitHub</a>
+</header>
 
-  <ul class="games">
-    <li>
-      <a href="play.html?game=neon_grave_escape">
+<main>
+  <section id="showcase" aria-label="Selected game">
+    <div class="about">
+      <h2 id="name">Neon Grave Escape</h2>
+      <p id="blurb">A platformer. Collect 6 runes and reach the moon gate.</p>
+      <a id="play" class="button" href="play.html?game=neon_grave_escape">Play</a>
+    </div>
+    <div id="screen" aria-hidden="true"></div>
+  </section>
+
+  <nav aria-label="Games">
+    <ul id="games">
+      <li><a href="play.html?game=neon_grave_escape" style="--accent: #5ef2df">
         <img src="img/neon_grave_escape.png" alt="" width="1280" height="720">
-        <h2>Neon Grave Escape</h2>
-      </a>
-      <p>A platformer. Collect 6 runes and reach the moon gate.</p>
-    </li>
-    <li>
-      <a href="play.html?game=towerfall">
+        <strong>Neon Grave Escape</strong>
+        <span>A platformer. Collect 6 runes and reach the moon gate.</span></a></li>
+      <li><a href="play.html?game=towerfall" style="--accent: #f5bd4f">
         <img src="img/towerfall.png" alt="" width="1280" height="720">
-        <h2>Towerfall</h2>
-      </a>
-      <p>Outlast two computer archers, then grab the diamond.</p>
-    </li>
-    <li>
-      <a href="play.html?game=clockwork_dash">
+        <strong>Towerfall</strong>
+        <span>Outlast two computer archers, then grab the diamond.</span></a></li>
+      <li><a href="play.html?game=clockwork_dash" style="--accent: #ff8a66">
         <img src="img/clockwork_dash.png" alt="" width="1280" height="720">
-        <h2>Clockwork Dash</h2>
-      </a>
-      <p>Race past saws and electric barriers to the finish gate.</p>
-    </li>
-    <li>
-      <a href="play.html?game=bubble_shooter">
+        <strong>Clockwork Dash</strong>
+        <span>Race past saws and electric barriers to the finish gate.</span></a></li>
+      <li><a href="play.html?game=bubble_shooter" style="--accent: #7db0ff">
         <img src="img/bubble_shooter.png" alt="" width="1600" height="900">
-        <h2>Bubble Shooter</h2>
-      </a>
-      <p>Clear the board before it reaches the red line.</p>
-    </li>
-    <li>
-      <a href="play.html?game=space_invaders">
+        <strong>Bubble Shooter</strong>
+        <span>Clear the board before it reaches the red line.</span></a></li>
+      <li><a href="play.html?game=space_invaders" style="--accent: #74e68c">
         <img src="img/space_invaders.png" alt="" width="1440" height="810">
-        <h2>Invaders</h2>
-      </a>
-      <p>Clear three waves, then beat the boss.</p>
-    </li>
-  </ul>
-
-  <p>Towerfall and Clockwork Dash also have multiplayer, but not in the browser. To play with
-  other people, build them from the code
-  <a href="https://github.com/smruthibt/game-engine-foundations">on GitHub</a>.</p>
+        <strong>Invaders</strong>
+        <span>Clear three waves, then beat the boss.</span></a></li>
+    </ul>
+  </nav>
 </main>
+
+<footer>You'll need a keyboard. Towerfall and Clockwork Dash also have multiplayer if you build them from the code.</footer>
+<script src="home.js?v=2"></script>
 </body>
 </html>
