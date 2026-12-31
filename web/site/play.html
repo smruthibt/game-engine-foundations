@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="play">
+<header>
+  <a href="index.html">All games</a>
+  <h1 id="title"></h1>
+  <button id="fullscreen" type="button">Full screen</button>
+</header>
+<div id="stage">
+  <div id="scaler"><canvas id="canvas" tabindex="-1"></canvas></div>
+  <div id="cover">
+    <button id="start" type="button">Play</button>
+    <p id="status" role="status"></p>
+  </div>
+</div>
+<dl id="controls"></dl>
+<script src="play.js"></script>
+</body>
+</html>
