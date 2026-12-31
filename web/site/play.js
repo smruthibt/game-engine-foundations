@@ -4,6 +4,16 @@ const GAMES = {
     args: [],
     controls: [["A/D or ←/→", "Move"], ["Space", "Jump"], ["R", "Restart"]],
   },
+  towerfall: {
+    title: "Towerfall",
+    args: ["--mode", "solo"],
+    controls: [["←/→", "Move"], ["Space", "Jump"], ["↑/↓", "Tilt the bow"], ["Enter", "Shoot"], ["P", "Pause"], ["H", "Guide"], ["R", "Restart"]],
+  },
+  clockwork_dash: {
+    title: "Clockwork Dash",
+    args: ["practice", "--width", "1920", "--height", "1080"],
+    controls: [["A/D or ←/→", "Run"], ["Space", "Jump"], ["S + A/D", "Dash"], ["P", "Replay"], ["R", "Restart"]],
+  },
   bubble_shooter: {
     title: "Bubble Shooter",
     args: ["--w", "1920", "--h", "1080"],

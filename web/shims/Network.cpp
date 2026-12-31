@@ -19,8 +19,10 @@ bool Socket::Connect(const std::string &) { return false; }
 const std::string &Socket::LastError() const { return impl->error; }
 void Socket::Subscribe(const std::string &) {}
 void Socket::SetReceiveTimeoutMs(int) {}
+#ifndef WEB_ENGINE_M2 // Milestone 2's Socket has no queue limits
 void Socket::SetSendQueue(int) {}
 void Socket::SetReceiveQueue(int) {}
+#endif
 bool Socket::Send(const std::string &) { return false; }
 bool Socket::Receive(std::string &) { return false; }
 

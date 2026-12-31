@@ -25,8 +25,9 @@ milestones 2 and 3, `team-engine` is the version we submitted as a team.
 
 ## Running the games
 
-Neon Grave Escape, Bubble Shooter and Invaders run [in the browser](https://smruthibt.github.io/game-engine-foundations/), with nothing to
-install. To run any of the games on your own computer, build them like this.
+All 5 games run [in the browser](https://smruthibt.github.io/game-engine-foundations/), with nothing to install. Towerfall and Clockwork Dash
+are solo only there. For multiplayer, or to run any game on your own computer, build them like
+this.
 
 On a Mac, install these first:
 
