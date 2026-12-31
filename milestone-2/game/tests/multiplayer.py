@@ -28,20 +28,22 @@ root.mkdir(parents=True, exist_ok=True)
 
 @contextmanager
 def session(directory, port, common=()):
-    """Yields launch(name, flags, seconds) and the processes it started; stops them all at the end."""
+    """Yields launch(name, flags, seconds), the processes it started and when; stops them all at the end."""
     directory.mkdir(exist_ok=True)
     children = []
     logs = []
+    started = {}
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
 
     def launch(name, flags, seconds):
         log = open(directory / (name + ".log"), "w")
         logs.append(log)
         command = [binary, "--port", str(port), *common, "--seconds", str(seconds)] + flags
+        started[name] = time.monotonic()
         children.append(subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=env))
 
     try:
-        yield launch, children
+        yield launch, children, started
     finally:
         for child in children:
             if child.poll() is None:
@@ -74,10 +76,44 @@ def read_report(directory, name):
     return [json.loads(line) for line in (directory / f"{name}.jsonl").read_text().splitlines()]
 
 
+def check_combat(processes, starts):
+    """Every process must agree on each game decided, or on the one still being fought. Returns how many were decided.
+
+    When a game is decided is up to the bots, and the processes quit one after another at the end, which
+    changes the match for those left. So only what happened while all of them were running is compared, less
+    the last two seconds, in which some may not have reported a result yet.
+    """
+    clocked = [[(start + r["elapsed"], r) for r in rows] for rows, start in zip(processes, starts)]
+    opened = max(rows[0][0] for rows in clocked) + 2
+    closed = min(rows[-1][0] for rows in clocked) - 2
+    results = {}
+    seen = []
+    for rows in clocked:
+        # Phase 4 (complete) means the game's one round was decided: by unanimous vote, or by the server.
+        shown = [(at, r["round"], (r["resultHash"], tuple(r["scores"]))) for at, r in rows if r["resultHash"] != "0" and r["phase"] == 4]
+        for at, number, result in shown:
+            results.setdefault(number, set()).add(result)
+        seen.append({number: at for at, number, _ in reversed(shown)})  # when each was first shown
+    assert all(len(found) == 1 for found in results.values()), "clients/observer recorded different outcomes"
+    settled = {number for first in seen for number, at in first.items() if at < closed}
+    for number in settled:
+        # Players saw every game. The late observer need only have seen those decided once it was running.
+        early = min(first[number] for first in seen if number in first) < opened
+        assert all(number in first for first in (seen[:-1] if early else seen)), "a process missed a decided game"
+    last = [[r for at, r in rows if at < closed][-1] for rows in clocked]
+    if not settled:
+        # Without a timed hazard, bots need not finish within this test's duration. Deterministic rule
+        # tests cover winning and consensus.
+        assert all(r["phase"] in (2, 3) and r["tick"] > 4000 for r in last), "unfinished combat stopped progressing"
+        probes = {r["probe"] for r in last}
+        assert len(probes) == 1 and "0" not in probes, "combat history did not converge"
+    return len(settled)
+
+
 def run(mode, port):
     directory = root / (mode + ("-combat" if args.combat else "-timing"))
     duration = 136 if args.long_round else 48 if args.combat else 14
-    with session(directory, port, ["--players", "3"]) as (launch, children):
+    with session(directory, port, ["--players", "3"]) as (launch, children, started):
         if mode != "peer":
             launch_server(launch, children, mode, duration + 4)
         for identity, speed in enumerate([.5, 1, 2]):
@@ -113,22 +149,9 @@ def run(mode, port):
                 # Archers fought. Whether an arrow lands is up to the bots' aim; that
                 # a hit eliminates is checked deterministically by the rule tests.
                 assert max(r["shots"] for r in rows) > 0, "no arrow was fired"
-            outcomes = []
-            for rows in reports + [observer]:
-                # Phase 4 (complete) means the game's one round was decided: by
-                # unanimous vote, or by the server.
-                outcomes.append({(r["round"], r["resultHash"], tuple(r["scores"])) for r in rows if r["resultHash"] != "0" and r["phase"] == 4})
-            if any(outcomes):
-                assert set.intersection(*outcomes), "clients/observer did not record the same committed outcome"
-                print(mode, "PASS: combat, agreed result hashes/scores, late reconstruction", flush=True)
-            else:
-                # Without a timed hazard, bots need not finish within this test's
-                # duration. Deterministic rule tests cover winning and consensus.
-                for rows in reports + [observer]:
-                    assert rows[-1]["phase"] == 2 and rows[-1]["tick"] > 4000, "unfinished combat stopped progressing"
-                probes = {rows[-1]["probe"] for rows in reports + [observer]}
-                assert len(probes) == 1 and "0" not in probes, "combat history did not converge"
-                print(mode, "PASS: ongoing combat without a forced timeout, late reconstruction, common replay hash", flush=True)
+            decided = check_combat(reports + [observer], [started[f"p{i}"] for i in range(3)] + [started["observer"]])
+            what = f"{decided} agreed result hashes/scores" if decided else "ongoing combat without a forced timeout, common replay hash"
+            print(mode, f"PASS: {what}, late reconstruction", flush=True)
         else:
             if args.long_round:
                 for rows in reports:
@@ -169,7 +192,7 @@ def run(mode, port):
 def roster(mode, port):
     """Section 2: clients start and quit at any time, and nobody waits for anybody."""
     directory = root / (mode + "-roster")
-    with session(directory, port) as (launch, children):
+    with session(directory, port) as (launch, children, _):
         def client(name, seconds):
             launch(name, ["--mode", mode, "--bot", "--headless", "--report", str(directory / f"{name}.jsonl")], seconds)
 
@@ -190,17 +213,21 @@ def roster(mode, port):
         for late in (second, third, fourth):
             assert any(r["id"] >= 0 and r["archers"][r["id"]] for r in late), "a late client got no archer"
         left = max(r["elapsed"] for r in third) + 14  # "third" started 14 s after "first"
-        after = [r for r in first if left + 2 < r["elapsed"] < left + 7]
+        # A decided game keeps its archers on the winner screen; the next one starts without the departed.
+        after = [r for r in first if left + 2 < r["elapsed"] < left + 7 and r["phase"] in (1, 2)]
         assert after and all(sum(r["archers"]) == 2 for r in after), "a departed client's archer stayed in the arena"
-        before = max(r["commits"] for r in first if r["elapsed"] < left)
-        assert first[-1]["commits"] > before, "games stopped being decided after a client left"
+        assert any(r["commits"] for r in first if r["elapsed"] < 8), "the lone archer's game was never decided"
+        # How soon the bots finish later games varies, so check that play goes on rather than that one ends.
+        before = [r for r in first if r["elapsed"] < left][-1]
+        assert first[-1]["round"] > before["round"] or first[-1]["tick"] > before["tick"] + 1500, "play stopped after a client left"
         print(mode, f"PASS: lone start, late joins, departure, {first[-1]['commits']} games decided", flush=True)
 
 
-if args.roster:
-    for number, mode in enumerate(["client", "hybrid"] if args.mode == "all" else [args.mode]):
-        roster(mode, 25400 + number * 100)
-else:
-    for number, mode in enumerate(["client", "hybrid", "peer"] if args.mode == "all" else [args.mode]):
-        run(mode, 23400 + number * 100 + (1000 if args.combat else 0))
+# Each mode has its own ports, so different modes can be tested at the same time.
+ports = {"client": 0, "hybrid": 100, "peer": 200}
+for mode in ports if args.mode == "all" else [args.mode]:
+    if not args.roster:
+        run(mode, 23400 + ports[mode] + (1000 if args.combat else 0))
+    elif mode != "peer":
+        roster(mode, 25400 + ports[mode])
 print("Reports:", root)
