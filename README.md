@@ -49,3 +49,5 @@ Then start the game:
 - Milestone 1: `./build/neon_grave_escape`
 - Milestone 2: `./build/game/towerfall --mode solo`
 - Milestones 3 and 4: `./build/clockwork_dash`
+
+The controls and rules for each game are in [HOW_TO_PLAY.md](HOW_TO_PLAY.md).
