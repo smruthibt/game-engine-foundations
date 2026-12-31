@@ -5,6 +5,9 @@ made games with it.
 
 The engine was built by me, Dilip and Swetha (Team 16). The games are my own.
 
+There are 5 games here: Neon Grove Escape, Towerfall, Clockwork Dash, Bubble Shooter and
+Invaders.
+
 ![Invaders](milestone-5/game/space_invaders/docs/screenshots/03_wave1_combat.png)
 
 ## What's here
