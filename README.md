@@ -1,5 +1,7 @@
 # Game Engine Foundations
 
+**[Play the games in your browser](https://smruthibt.github.io/game-engine-foundations/)**
+
 My work from CSC 581, where we built a 2D game engine in C++ with SDL3 and ZeroMQ and then
 made games with it.
 
@@ -22,6 +24,9 @@ Each folder has its own copy of the engine as it was at that point, plus my repo
 milestones 2 and 3, `team-engine` is the version we submitted as a team.
 
 ## Running the games
+
+Neon Grave Escape, Bubble Shooter and Invaders run [in the browser](https://smruthibt.github.io/game-engine-foundations/), with nothing to
+install. To run any of the games on your own computer, build them like this.
 
 On a Mac, install these first:
 
