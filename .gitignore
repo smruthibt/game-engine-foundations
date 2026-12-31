@@ -1,0 +1,17 @@
+# Original Canvas downloads (contents are extracted into milestone-N/)
+/Milestone *
+
+# Build output
+build/
+build-*/
+cmake-build-*/
+milestone-3/benchmark/results/
+
+# Python
+__pycache__/
+*.pyc
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
