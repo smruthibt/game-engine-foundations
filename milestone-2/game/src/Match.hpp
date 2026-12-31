@@ -30,7 +30,7 @@ private:
   std::vector<Record> records;
   std::set<std::pair<int, int64_t>> identities;
 };
-enum class Phase { Lobby, Countdown, Playing, Confirming, Results, Complete };
+enum class Phase { Lobby, Countdown, Playing, Confirming, Complete };
 struct MatchView {
   Phase phase = Phase::Lobby;
   World world;

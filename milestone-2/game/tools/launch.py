@@ -13,13 +13,13 @@ parser.add_argument("--bots", type=int, default=0, help="AI-controlled windows a
 parser.add_argument("--port", type=int, default=19400)
 parser.add_argument("--demo", action="store_true", help="Time controls and telemetry, with .5/1/2 client speeds")
 parser.add_argument("--log", action="store_true", help="Every process prints its network traffic to this terminal")
-parser.add_argument("--binary", default=str(root / "build-towerfall/game/towerfall"))
+parser.add_argument("--binary", default=str(root / "build/game/towerfall"))
 args = parser.parse_args()
 if not 0 <= args.bots < args.players:
     parser.error("--bots must be between zero and players minus one")
 binary = Path(args.binary).resolve()
 if not binary.is_file():
-    parser.error("Build first: cmake -S . -B build-towerfall && cmake --build build-towerfall -j")
+    parser.error("Build first: cmake -S . -B build && cmake --build build")
 processes = []
 
 

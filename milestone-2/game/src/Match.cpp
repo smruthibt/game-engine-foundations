@@ -6,6 +6,10 @@
 #include <tuple>
 
 namespace towerfall {
+namespace {
+// From the last Ready, or a served game's first arrival, to the round's start.
+constexpr int64_t CountdownMicros = 1800000;
+} // namespace
 int64_t WallMicros() { return engine::Timeline::RealTimeNow(); }
 const char *PhaseLabel(Phase p) {
   switch (p) {
@@ -17,8 +21,6 @@ const char *PhaseLabel(Phase p) {
     return "LAST ARCHER STANDING";
   case Phase::Confirming:
     return "CONFIRMING ROUND";
-  case Phase::Results:
-    return "ROUND COMPLETE";
   default:
     return "A CHAMPION RISES";
   }
@@ -93,7 +95,7 @@ void Match::Update(const Journal &journal, int64_t now) {
     view.world = NewRound(0, count);
     if (view.ready != count)
       return;
-    view.start = latest + 1800000;
+    view.start = latest + CountdownMicros;
     simulation = std::make_unique<Simulation>(0, count);
   }
   // Reconstruct old committed rounds too: a late observer needs no privileged
@@ -103,7 +105,7 @@ void Match::Update(const Journal &journal, int64_t now) {
       if (r.type == RecordType::Command && r.round == view.round &&
           loaded.insert({r.author, r.number}).second)
         simulation->Add({r.author, r.number, r.tick, r.input});
-    int target = int(std::max<int64_t>(0, (now - view.start) / 10000));
+    int target = int(std::max<int64_t>(0, (now - view.start) / StepMicros));
     bool closing = false;
     std::array<const Record *, MaxPlayers> seals{};
     for (const auto &r : ordered)
@@ -208,7 +210,7 @@ std::vector<Record> Match::ActionsFor(int author, const Journal &journal,
       !Has(journal, RecordType::Seal, author, view.round, view.attempt)) {
     auto r = base;
     r.type = RecordType::Seal;
-    r.tick = std::max(0, int((now - view.start) / 10000));
+    r.tick = std::max(0, int((now - view.start) / StepMicros));
     for (const auto &c : journal.Records())
       if (c.type == RecordType::Command && c.round == view.round &&
           c.author == author) {
@@ -272,22 +274,23 @@ void Match::UpdateServed(const Journal &journal, int64_t now) {
   // Walk the decided rounds to the one in progress. Every time here comes
   // from a record, so all processes - and a late observer - agree on it.
   MatchView next;
-  int64_t scheduled = std::numeric_limits<int64_t>::min();
+  constexpr int64_t never = std::numeric_limits<int64_t>::min();
+  int64_t scheduled = never;
+  // The archers present as the round in progress starts.
+  int starting = 0;
   const Record *commit = nullptr;
   bool waiting = false;
   // Each round is a whole game; `round` numbers the games of this session.
   for (int round = 0;; ++round) {
     next.round = round;
     next.scores.fill(0);
-    int carried = 0;
+    starting = 0;
     for (auto *r : roster)
       if (r->round < round)
-        carried = Apply(carried, *r);
+        starting = Apply(starting, *r);
     // A round that would start empty waits for an archer, then counts down
     // from the arrival that filled it.
-    constexpr int64_t never = std::numeric_limits<int64_t>::min();
-    int starting = carried;
-    int64_t arrived = carried ? never : 0;
+    int64_t arrived = starting ? never : 0;
     for (auto *r : roster)
       if (r->round == round && r->tick <= 1) {
         const int before = starting;
@@ -300,7 +303,7 @@ void Match::UpdateServed(const Journal &journal, int64_t now) {
       break;
     }
     next.start =
-        std::max(scheduled, arrived == never ? never : arrived + 1800000);
+        std::max(scheduled, arrived == never ? never : arrived + CountdownMicros);
     auto found = commits.find(round);
     if (found == commits.end())
       break;
@@ -327,7 +330,6 @@ void Match::UpdateServed(const Journal &journal, int64_t now) {
     return;
   }
   const int round = next.round;
-  const int starting = StartingRoster(roster, round);
   if (!simulation || simulationRound != round ||
       simulationRoster != starting) {
     simulation = std::make_unique<Simulation>(round, count, starting);
@@ -347,7 +349,7 @@ void Match::UpdateServed(const Journal &journal, int64_t now) {
       simulation->Add({r.author, r.number, r.tick, r.input});
   simulation->Seek(commit ? commit->tick
                           : int(std::max<int64_t>(
-                                (now - next.start) / 10000, 0)));
+                                (now - next.start) / StepMicros, 0)));
   next.world = simulation->State();
   next.rollbacks = simulation->Rollbacks();
   for (int i = 0; i < count; ++i)
@@ -371,7 +373,7 @@ std::pair<int, int> Match::Stamp(int64_t now) const {
     return {view.round, 1};
   case Phase::Playing:
     return {view.round,
-            int(std::max<int64_t>((now - view.start) / 10000 + 2, 2))};
+            int(std::max<int64_t>((now - view.start) / StepMicros + 2, 2))};
   default:
     return {view.round + 1, 1};
   }
@@ -380,7 +382,7 @@ bool Match::CommitDue(int64_t now, Record &commit) const {
   // A short grace period lets any command stamped before the result reach
   // the server and be replayed before the decision is final.
   if (view.phase != Phase::Confirming ||
-      now < view.start + int64_t(view.world.resultTick) * 10000 + 300000)
+      now < view.start + int64_t(view.world.resultTick) * StepMicros + 300000)
     return false;
   commit = Record{};
   commit.type = RecordType::Commit;

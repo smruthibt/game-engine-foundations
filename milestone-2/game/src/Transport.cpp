@@ -135,8 +135,6 @@ const char *PhaseName(Phase p) {
     return "Playing";
   case Phase::Confirming:
     return "Confirming";
-  case Phase::Results:
-    return "Results";
   default:
     return "Complete";
   }
@@ -482,6 +480,11 @@ void Connection::OnPeer(const std::string &topic, std::istringstream &in) {
     }
   }
 }
+std::pair<int, int> Connection::Owned() const {
+  if (options.mode == Mode::Solo)
+    return {0, options.players};
+  return {id, id + 1};
+}
 void Connection::ProduceCommands(int64_t time) {
   const auto &v = match.View();
   if (commandRound != v.round) {
@@ -504,8 +507,7 @@ void Connection::ProduceCommands(int64_t time) {
     ready = readyRequested;
     controls = requested;
   }
-  int first = options.mode == Mode::Solo ? 0 : id,
-      last = options.mode == Mode::Solo ? options.players : id + 1;
+  const auto [first, last] = Owned();
   if (options.spectator)
     return;
   const bool served = Served(options.mode);
@@ -550,7 +552,7 @@ void Connection::ProduceCommands(int64_t time) {
       // command stamped a tick early would be replayed before the one it
       // replaces, and the older input would win - a paused archer that sent
       // its pause that way kept running everywhere.
-      r.tick = std::max({1, int((time - v.start) / 10000) + 2, lastTick[owner]});
+      r.tick = std::max({1, int((time - v.start) / StepMicros) + 2, lastTick[owner]});
       r.input = in;
       SendRecord(r);
       previous[owner] = in;
@@ -669,8 +671,7 @@ void Connection::Update(float personalDelta) {
       failed = true;
     }
   }
-  int first = options.mode == Mode::Solo ? 0 : id,
-      last = options.mode == Mode::Solo ? options.players : id + 1;
+  const auto [first, last] = Owned();
   if (!options.spectator && !Served(options.mode))
     for (int owner = first; owner < last; ++owner)
       for (auto r : match.ActionsFor(owner, journal, now))

@@ -2,34 +2,32 @@
 #include "engine/Physics.hpp"
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <tuple>
 
 namespace towerfall {
 namespace {
 float Quantize(float x) { return std::round(x * 256.f) / 256.f; }
-constexpr float DX[]{1,  .70710678f,  0, -.70710678f,
-                     -1, -.70710678f, 0, .70710678f};
-constexpr float DY[]{0, .70710678f,  1,  .70710678f,
-                     0, -.70710678f, -1, -.70710678f};
 bool Overlap(Rect a, Rect b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h &&
          a.y + a.h > b.y;
 }
+Rect Grow(Rect r, float by) {
+  return {r.x - by, r.y - by, r.w + 2 * by, r.h + 2 * by};
+}
 Rect Body(const Archer &a) { return {a.x, a.y, ArcherWidth, ArcherHeight}; }
 } // namespace
 std::vector<Surface> Arena() {
-  std::vector<Surface> s{{0, {100, 958, 1720, 90}, false},
-                         {1, {68, 138, 32, 910}, false},
-                         {2, {1820, 138, 32, 910}, false},
-                         {3, {210, 754, 350, 30}, true},
-                         {4, {1360, 754, 350, 30}, true},
-                         {5, {720, 596, 480, 30}, true},
-                         {6, {295, 416, 280, 30}, true},
-                         {7, {1345, 416, 280, 30}, true},
-                         {8, {670, 820, 160, 26}, true, 1, 210, 480, 0},
-                         {9, {1120, 610, 150, 26}, true, 2, 180, 600, 150},
-                         {10, {940, 738, 40, 220}, false}};
+  std::vector<Surface> s{{{100, 958, 1720, 90}, false},
+                         {{68, 138, 32, 910}, false},
+                         {{1820, 138, 32, 910}, false},
+                         {{210, 754, 350, 30}, true},
+                         {{1360, 754, 350, 30}, true},
+                         {{720, 596, 480, 30}, true},
+                         {{295, 416, 280, 30}, true},
+                         {{1345, 416, 280, 30}, true},
+                         {{670, 820, 160, 26}, true, 1, 210, 480, 0},
+                         {{1120, 610, 150, 26}, true, 2, 180, 600, 150},
+                         {{940, 738, 40, 220}, false}};
   return s;
 }
 Rect SurfaceAt(const Surface &s, int tick) {
@@ -173,7 +171,7 @@ Simulation::Simulation(int round, int count, int roster)
 }
 void Simulation::Restore(const World &w) {
   state = w;
-  simulatedUs = int64_t(w.tick) * 10000;
+  simulatedUs = int64_t(w.tick) * StepMicros;
   for (int i = 0; i < MaxPlayers; ++i) {
     clocks[i] = std::make_unique<engine::Timeline>(simulatedUs, 1);
     lastClock[i] = 0;
@@ -248,7 +246,7 @@ void Simulation::Step() {
     else
       clock.Unpause();
   }
-  simulatedUs += 10000;
+  simulatedUs += StepMicros;
   std::array<float, MaxPlayers> delta{};
   for (int i = 0; i < state.count; ++i) {
     int64_t value = clocks[i]->GetTime();
@@ -368,10 +366,10 @@ void Simulation::Step() {
       a.id = state.nextArrow++;
       a.owner = id;
       a.born = state.tick;
-      a.x = Quantize(p.x + 18 + DX[d] * 30);
-      a.y = Quantize(p.y + 26 + DY[d] * 30);
-      a.vx = DX[d] * 1320;
-      a.vy = DY[d] * 1320;
+      a.x = Quantize(p.x + 18 + AimX[d] * 30);
+      a.y = Quantize(p.y + 26 + AimY[d] * 30);
+      a.vx = AimX[d] * 1320;
+      a.vy = AimY[d] * 1320;
       state.arrows.push_back(a);
       ++state.shots;
     }
@@ -402,13 +400,8 @@ void Simulation::Step() {
           earliest = 2;
     int surface = -1, victim = -1;
     for (size_t k = 0; k < boxes.size(); ++k) {
-      auto r = oldBoxes[k];
-      r.x -= 2;
-      r.y -= 2;
-      r.w += 4;
-      r.h += 4;
       float f = SegmentHit(a.x, a.y, bx - (boxes[k].x - oldBoxes[k].x),
-                           by - (boxes[k].y - oldBoxes[k].y), r);
+                           by - (boxes[k].y - oldBoxes[k].y), Grow(oldBoxes[k], 2));
       if (f < earliest) {
         earliest = f;
         surface = int(k);
@@ -419,13 +412,8 @@ void Simulation::Step() {
       const auto &p = state.archers[id];
       if (!p.alive || (id == a.owner && state.tick - a.born < 12))
         continue;
-      auto r = Body(before[id]);
-      r.x -= 2;
-      r.y -= 2;
-      r.w += 4;
-      r.h += 4;
       float f = SegmentHit(a.x, a.y, bx - (p.x - before[id].x),
-                           by - (p.y - before[id].y), r);
+                           by - (p.y - before[id].y), Grow(Body(before[id]), 2));
       if (f < earliest) {
         earliest = f;
         victim = id;

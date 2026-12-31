@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise actual ZeroMQ processes; no Python dependencies beyond the stdlib."""
 import argparse
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -10,7 +11,7 @@ import tempfile
 import time
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--binary", default="build-towerfall/game/towerfall")
+parser.add_argument("--binary", default="build/game/towerfall")
 parser.add_argument("--mode", choices=["all", "client", "hybrid", "peer"], default="all")
 parser.add_argument("--combat", action="store_true")
 parser.add_argument("--long-round", action="store_true", help="Check survival and networking beyond two minutes without combat")
@@ -25,27 +26,60 @@ root = Path(args.output)
 root.mkdir(parents=True, exist_ok=True)
 
 
-def run(mode, port):
-    directory = root / (mode + ("-combat" if args.combat else "-timing"))
+@contextmanager
+def session(directory, port, common=()):
+    """Yields launch(name, flags, seconds) and the processes it started; stops them all at the end."""
     directory.mkdir(exist_ok=True)
     children = []
     logs = []
-    duration = 136 if args.long_round else 48 if args.combat else 14
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
 
-    def launch(name, extra, seconds):
+    def launch(name, flags, seconds):
         log = open(directory / (name + ".log"), "w")
         logs.append(log)
-        command = [binary, "--port", str(port), "--players", "3", "--seconds", str(seconds)] + extra
-        child = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=env)
-        children.append(child)
-        return child
+        command = [binary, "--port", str(port), *common, "--seconds", str(seconds)] + flags
+        children.append(subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=env))
 
     try:
+        yield launch, children
+    finally:
+        for child in children:
+            if child.poll() is None:
+                child.terminate()
+        for child in children:
+            try:
+                child.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+        for log in logs:
+            log.close()
+
+
+def launch_server(launch, children, mode, seconds):
+    launch("server", ["--mode", "server"] + (["--hybrid"] if mode == "hybrid" else []), seconds)
+    time.sleep(.4)
+    assert children[0].poll() is None, "server failed to start (check local TCP permissions)"
+
+
+def finish(children, seconds):
+    deadline = time.monotonic() + seconds
+    while any(p.poll() is None for p in children):
+        assert time.monotonic() < deadline, "process shutdown timed out"
+        time.sleep(.2)
+    assert all(p.returncode == 0 for p in children), "a process failed"
+
+
+def read_report(directory, name):
+    return [json.loads(line) for line in (directory / f"{name}.jsonl").read_text().splitlines()]
+
+
+def run(mode, port):
+    directory = root / (mode + ("-combat" if args.combat else "-timing"))
+    duration = 136 if args.long_round else 48 if args.combat else 14
+    with session(directory, port, ["--players", "3"]) as (launch, children):
         if mode != "peer":
-            launch("server", ["--mode", "server"] + (["--hybrid"] if mode == "hybrid" else []), duration + 4)
-            time.sleep(.4)
-            assert children[0].poll() is None, "server failed to start (check local TCP permissions)"
+            launch_server(launch, children, mode, duration + 4)
         for identity, speed in enumerate([.5, 1, 2]):
             flags = ["--mode", mode, "--bot", "--report", str(directory / f"p{identity}.jsonl")]
             if not args.render:
@@ -66,17 +100,11 @@ def run(mode, port):
         if mode == "peer":
             observer_flags += ["--id", "3"]
         launch("observer", observer_flags, duration - 6)
-        deadline = time.monotonic() + duration + 8
-        while any(p.poll() is None for p in children):
-            assert time.monotonic() < deadline, "process shutdown timed out"
-            time.sleep(.2)
-        assert all(p.returncode == 0 for p in children), "a process failed"
-        for log in logs:
-            log.flush()
+        finish(children, duration + 8)
         for path in directory.glob("*.log"):
             assert "ThreadSanitizer" not in path.read_text(), f"thread sanitizer diagnostic in {path}"
-        reports = [[json.loads(line) for line in (directory / f"p{i}.jsonl").read_text().splitlines()] for i in range(3)]
-        observer = [json.loads(line) for line in (directory / "observer.jsonl").read_text().splitlines()]
+        reports = [read_report(directory, f"p{i}") for i in range(3)]
+        observer = read_report(directory, "observer")
         assert all(len(rows) > 10 for rows in reports), "missing client reports: inspect logs"
         assert len(observer) > 5, "late observer did not synchronize"
         assert all(any(r["connected"] and r["phase"] >= 2 for r in rows) for rows in reports), "game did not start"
@@ -87,9 +115,9 @@ def run(mode, port):
                 assert max(r["shots"] for r in rows) > 0, "no arrow was fired"
             outcomes = []
             for rows in reports + [observer]:
-                # Phase 5 (complete) means the game's one round was decided: by
+                # Phase 4 (complete) means the game's one round was decided: by
                 # unanimous vote, or by the server.
-                outcomes.append({(r["round"], r["resultHash"], tuple(r["scores"])) for r in rows if r["resultHash"] != "0" and r["phase"] == 5})
+                outcomes.append({(r["round"], r["resultHash"], tuple(r["scores"])) for r in rows if r["resultHash"] != "0" and r["phase"] == 4})
             if any(outcomes):
                 assert set.intersection(*outcomes), "clients/observer did not record the same committed outcome"
                 print(mode, "PASS: combat, agreed result hashes/scores, late reconstruction", flush=True)
@@ -136,44 +164,16 @@ def run(mode, port):
             if mode == "peer":
                 assert len({rows[-1]["epoch"] for rows in reports + [observer]}) == 1, "shared epoch did not converge"
             print(mode, f"PASS: state rates {rates}, pause isolation, three processes, late observer, common replay hash {probes[0]}", flush=True)
-    finally:
-        for child in children:
-            if child.poll() is None:
-                child.terminate()
-        for child in children:
-            try:
-                child.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                child.kill()
-                child.wait()
-        for log in logs:
-            log.close()
 
 
 def roster(mode, port):
     """Section 2: clients start and quit at any time, and nobody waits for anybody."""
     directory = root / (mode + "-roster")
-    directory.mkdir(exist_ok=True)
-    children = []
-    logs = []
-    env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+    with session(directory, port) as (launch, children):
+        def client(name, seconds):
+            launch(name, ["--mode", mode, "--bot", "--headless", "--report", str(directory / f"{name}.jsonl")], seconds)
 
-    def launch(name, extra, seconds):
-        log = open(directory / (name + ".log"), "w")
-        logs.append(log)
-        command = [binary, "--port", str(port), "--seconds", str(seconds)] + extra
-        children.append(subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=env))
-
-    def client(name, seconds):
-        launch(name, ["--mode", mode, "--bot", "--headless", "--report", str(directory / f"{name}.jsonl")], seconds)
-
-    def rows(name):
-        return [json.loads(line) for line in (directory / f"{name}.jsonl").read_text().splitlines()]
-
-    try:
-        launch("server", ["--mode", "server"] + (["--hybrid"] if mode == "hybrid" else []), 62)
-        time.sleep(.4)
-        assert children[0].poll() is None, "server failed to start (check local TCP permissions)"
+        launch_server(launch, children, mode, 62)
         client("first", 58)   # alone for the first eight seconds
         time.sleep(8)
         client("second", 46)  # joins mid-match
@@ -181,12 +181,8 @@ def roster(mode, port):
         client("third", 8)    # joins, then quits at about 22 s
         time.sleep(16)
         client("fourth", 20)  # starts later and takes the freed archer
-        deadline = time.monotonic() + 40
-        while any(p.poll() is None for p in children):
-            assert time.monotonic() < deadline, "process shutdown timed out"
-            time.sleep(.2)
-        assert all(p.returncode == 0 for p in children), "a process failed"
-        first, second, third, fourth = (rows(n) for n in ("first", "second", "third", "fourth"))
+        finish(children, 40)
+        first, second, third, fourth = (read_report(directory, n) for n in ("first", "second", "third", "fourth"))
         alone = [r for r in first if r["elapsed"] < 7 and r["phase"] == 2]
         assert alone and all(sum(r["archers"]) == 1 for r in alone), "a lone client could not start playing"
         assert len({(r["x"], r["y"]) for r in alone}) > 1, "the lone archer never moved"
@@ -199,18 +195,6 @@ def roster(mode, port):
         before = max(r["commits"] for r in first if r["elapsed"] < left)
         assert first[-1]["commits"] > before, "games stopped being decided after a client left"
         print(mode, f"PASS: lone start, late joins, departure, {first[-1]['commits']} games decided", flush=True)
-    finally:
-        for child in children:
-            if child.poll() is None:
-                child.terminate()
-        for child in children:
-            try:
-                child.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                child.kill()
-                child.wait()
-        for log in logs:
-            log.close()
 
 
 if args.roster:

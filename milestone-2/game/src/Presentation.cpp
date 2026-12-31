@@ -12,8 +12,6 @@ constexpr SDL_Color Team[]{{75, 207, 181, 255},
                            {236, 102, 122, 255},
                            {110, 169, 242, 255},
                            {240, 188, 71, 255}};
-constexpr float AimX[]{1, .7071f, 0, -.7071f, -1, -.7071f, 0, .7071f};
-constexpr float AimY[]{0, .7071f, 1, .7071f, 0, -.7071f, -1, -.7071f};
 std::string Fixed(double v, int digits = 1) {
   std::ostringstream out;
   out << std::fixed << std::setprecision(digits) << v;
@@ -70,7 +68,7 @@ void Painter::Torch(float x, float y, double t) {
          {255, 193, 102, Uint8(180 - k * 2)});
   }
 }
-void Painter::Backdrop(double time, float moonX, float moonY) {
+void Painter::Backdrop(double time) {
   // A window that isn't 16:9 (fullscreen on a 16:10 Mac) is letterboxed, and
   // the bars show the clear colour. The engine's default is blue, so clear
   // the whole window to black before painting the 16:9 scene.
@@ -82,6 +80,7 @@ void Painter::Backdrop(double time, float moonX, float moonY) {
     Fill(0, float(y), Width, 5,
          {Uint8(12 + k * 12), Uint8(16 + k * 16), Uint8(29 + k * 20), 255});
   }
+  constexpr float moonX = 960, moonY = 335;
   Circle(moonX, moonY, 156, {97, 113, 137, 8});
   Circle(moonX, moonY, 116, {180, 192, 193, 15});
   Circle(moonX, moonY, 84, {206, 214, 204, 255});
@@ -120,7 +119,7 @@ void Painter::Backdrop(double time, float moonX, float moonY) {
     Fill(x, y, 3, 3, {186, 174, 126, 65});
   }
 }
-void Painter::Stone(Rect r, int id, bool moving) {
+void Painter::Stone(Rect r, bool moving) {
   Fill(r.x - 4, r.y - 3, r.w + 8, r.h + 7, {7, 11, 21, 170});
   Fill(r.x, r.y, r.w, r.h, {67, 69, 78, 255});
   Fill(r.x, r.y, r.w, 5, moving ? Gold : SDL_Color{143, 139, 131, 255});
@@ -140,7 +139,6 @@ void Painter::Stone(Rect r, int id, bool moving) {
     for (int n = 0; n < int(r.w) / 75; ++n)
       Fill(r.x + 20 + n * 75, r.y - 3, 18, 3, {69, 109, 92, 255});
   }
-  (void)id;
 }
 void Painter::ArcherSprite(const Archer &p, int id, bool local) {
   auto color = Team[id];
@@ -236,7 +234,7 @@ void Painter::Game(const NetworkFrame &f, const ScreenState &screen,
       Stroke(r.x + 18, 190, r.x + 18, r.y, {95, 86, 75, 140});
       Stroke(r.x + r.w - 18, 190, r.x + r.w - 18, r.y, {95, 86, 75, 140});
     }
-    Stone(r, s.id, s.axis != 0);
+    Stone(r, s.axis != 0);
   }
   // The diamond rides its platform. It glows while it can be claimed - by
   // the last archer alive - and is gone once claimed.

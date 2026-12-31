@@ -31,8 +31,8 @@ private:
   void Label(float, float, const std::string &, float, SDL_Color);
   void Circle(float, float, float, SDL_Color);
   void Triangle(float, float, float, float, float, float, SDL_Color);
-  void Backdrop(double, float moonX = 960, float moonY = 335);
-  void Stone(Rect, int, bool = false);
+  void Backdrop(double);
+  void Stone(Rect, bool moving);
   void ArcherSprite(const Archer &, int, bool);
   void ArrowSprite(const Arrow &);
   void Torch(float, float, double);

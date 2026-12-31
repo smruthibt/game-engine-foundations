@@ -3,7 +3,6 @@
 #include "engine/Client.hpp"
 #include "engine/Engine.hpp"
 #include "engine/Peer.hpp"
-#include <deque>
 #include <string>
 
 namespace towerfall {
@@ -55,6 +54,9 @@ private:
   void ReceiveWorld(const std::string &);
   void OnPeer(const std::string &, std::istringstream &);
   void PublishView();
+  // The archers this process writes records for, as [first, last): all of them
+  // in solo practice, otherwise only its own.
+  std::pair<int, int> Owned() const;
   void ProduceCommands(int64_t now);
   // The scheduled state message: every command made since the last one.
   std::string StateMessage() const;

@@ -9,6 +9,7 @@
 
 namespace towerfall {
 constexpr int Width = 1920, Height = 1080, MaxPlayers = 4, Hz = 100;
+constexpr int64_t StepMicros = 1000000 / Hz;
 constexpr float StepSeconds = 1.f / Hz, ArcherWidth = 36, ArcherHeight = 58;
 // At gravity 2000, this clears the largest 338 px ledge step even at 2x time
 // (20 ms integration). Ground and wall jumps have the same vertical reach.
@@ -20,6 +21,11 @@ constexpr float Ceiling = 130;
 constexpr float ShootDelay = .33f;
 constexpr int NoResult = -2, Draw = -1;
 constexpr int PracticeWarmupTicks = 8 * Hz;
+// Unit vectors for the eight aim directions, clockwise from right.
+constexpr float AimX[]{1,  .70710678f,  0, -.70710678f,
+                       -1, -.70710678f, 0, .70710678f};
+constexpr float AimY[]{0, .70710678f,  1,  .70710678f,
+                       0, -.70710678f, -1, -.70710678f};
 enum Buttons {
   Left = 1,
   Right = 2,
@@ -40,7 +46,6 @@ struct Rect {
   float x = 0, y = 0, w = 0, h = 0;
 };
 struct Surface {
-  int id = 0;
   Rect box;
   bool oneWay = false;
   int axis = 0, travel = 0, period = 400, offset = 0;
@@ -87,6 +92,7 @@ struct RosterChange {
 // reach it, and rivals must first eliminate each other.
 constexpr int DiamondSurface = 9;
 constexpr float DiamondSize = 28;
+// Archers, arrows and DiamondSurface refer to surfaces by position in this list.
 std::vector<Surface> Arena();
 Rect SurfaceAt(const Surface &, int tick);
 World NewRound(int round, int count);
@@ -112,7 +118,6 @@ public:
   void Seek(int targetTick);
   const World &State() const { return state; }
   int Rollbacks() const { return rollbacks; }
-  const std::vector<Command> &Commands() const { return commands; }
 
 private:
   void Restore(const World &);

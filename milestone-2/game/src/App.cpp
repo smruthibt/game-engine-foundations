@@ -42,7 +42,7 @@ void Usage() {
          "  --telemetry           Show the engine/network overlay\n"
          "  --log                 Print network traffic and protocol records "
          "to the terminal\n"
-         "Without --mode, solo practice starts directly. See game/README.md.\n";
+         "Without --mode, solo practice starts directly. See HOW_TO_PLAY.md.\n";
 }
 Options Parse(int argc, char **argv) {
   Options o;
@@ -170,6 +170,23 @@ int Run(Options o) {
     screen.quitOpened = screen.realSeconds;
     releaseKeys = true;
   };
+  // Each of these is both an Options entry and a shortcut key.
+  auto togglePause = [&] {
+    screen.demo = true;
+    if (engine.GetGameTime().IsPaused())
+      engine.GetGameTime().Unpause();
+    else
+      engine.GetGameTime().Pause();
+  };
+  auto toggleFullscreen = [&] {
+    fullscreen = !fullscreen;
+    SDL_SetWindowFullscreen(engine.GetWindow(), fullscreen);
+  };
+  auto restartPractice = [&] {
+    network.RestartPractice();
+    engine.GetGameTime().Unpause();
+    previousRound = aimRound = -1;
+  };
   int64_t began = WallMicros(), lastReport = 0;
   auto update = [&](float) {
     int64_t wall = WallMicros();
@@ -222,11 +239,7 @@ int Run(Options o) {
             screen.options = false;
             break;
           case 1:
-            screen.demo = true;
-            if (engine.GetGameTime().IsPaused())
-              engine.GetGameTime().Unpause();
-            else
-              engine.GetGameTime().Pause();
+            togglePause();
             break;
           case 2: {
             screen.demo = true;
@@ -238,9 +251,7 @@ int Run(Options o) {
           }
           case 3:
             if (o.mode == Mode::Solo) {
-              network.RestartPractice();
-              engine.GetGameTime().Unpause();
-              previousRound = aimRound = -1;
+              restartPractice();
               screen.options = false;
             }
             break;
@@ -252,8 +263,7 @@ int Run(Options o) {
             screen.options = false;
             break;
           case 6:
-            fullscreen = !fullscreen;
-            SDL_SetWindowFullscreen(engine.GetWindow(), fullscreen);
+            toggleFullscreen();
             break;
           case 7:
             // Captured after drawing, using the same path as the screenshot
@@ -290,10 +300,8 @@ int Run(Options o) {
         screen.help = !screen.help;
       if (Press(SDL_SCANCODE_TAB))
         screen.telemetry = !screen.telemetry;
-      if (Press(SDL_SCANCODE_F11)) {
-        fullscreen = !fullscreen;
-        SDL_SetWindowFullscreen(engine.GetWindow(), fullscreen);
-      }
+      if (Press(SDL_SCANCODE_F11))
+        toggleFullscreen();
       if (Press(SDL_SCANCODE_F2)) {
         screen.demo = !screen.demo;
         if (!screen.demo) {
@@ -305,11 +313,7 @@ int Run(Options o) {
       // timeline and Shift + 1 / 2 / 3 set its scale, all through the engine's
       // Input. Speed needs Shift so a stray number key cannot change it.
       if (Press(SDL_SCANCODE_P)) {
-        screen.demo = true;
-        if (engine.GetGameTime().IsPaused())
-          engine.GetGameTime().Unpause();
-        else
-          engine.GetGameTime().Pause();
+        togglePause();
       }
       const SDL_Scancode speedKeys[] = {SDL_SCANCODE_1, SDL_SCANCODE_2,
                                         SDL_SCANCODE_3};
@@ -329,10 +333,7 @@ int Run(Options o) {
           (Press(SDL_SCANCODE_R) ||
            (!screen.MenuOpen() && !releaseKeys && retry &&
             Press(SDL_SCANCODE_UP)))) {
-        network.RestartPractice();
-        engine.GetGameTime().Unpause();
-        previousRound = -1;
-        aimRound = -1;
+        restartPractice();
         releaseKeys = true;
       }
     }
