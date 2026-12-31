@@ -1,11 +1,10 @@
 cmake_minimum_required(VERSION 3.10)
-project(FeelingLoopy)
+project(NeonGraveEscape CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(SDL3 REQUIRED)
-find_package(SDL3_image REQUIRED)
 
 add_library(engine STATIC
     engine/src/Engine.cpp
@@ -16,9 +15,7 @@ add_library(engine STATIC
     engine/src/Scaling.cpp
 )
 target_include_directories(engine PUBLIC engine/include)
-target_link_libraries(engine PUBLIC SDL3::SDL3 SDL3_image::SDL3_image)
+target_link_libraries(engine PUBLIC SDL3::SDL3)
 
-foreach(GAME neon_grave_escape)
-    add_executable(${GAME} game/${GAME}/main.cpp)
-    target_link_libraries(${GAME} PRIVATE engine)
-endforeach()
+add_executable(neon_grave_escape game/neon_grave_escape/main.cpp)
+target_link_libraries(neon_grave_escape PRIVATE engine)

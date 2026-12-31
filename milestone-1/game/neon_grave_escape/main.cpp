@@ -10,8 +10,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdarg>
 #include <cstdint>
 #include <iostream>
+#include <string>
 
 namespace {
 
@@ -40,6 +42,18 @@ constexpr std::size_t PATROL_PLATFORM_INDEX = 6;
 constexpr float SENTINEL_BASE_X = 4380.0f;
 constexpr int MAX_DEATHS = 10;
 constexpr float RESPAWN_COUNTDOWN_SECONDS = 3.0f;
+constexpr SDL_Color PLAYER_COLOR = {91, 242, 224, 255};
+constexpr SDL_Color PLATFORM_COLOR = {55, 62, 85, 255};
+
+// Collecting one of these runes moves the respawn point to a platform.
+struct Checkpoint {
+    std::size_t rune;
+    std::size_t platform;
+    float offsetX;
+};
+constexpr std::array<Checkpoint, 3> CHECKPOINTS = {{
+    {0, 0, 27.0f}, {2, 5, 18.0f}, {4, 10, 18.0f}
+}};
 
 struct Firefly {
     engine::Vec2 origin;
@@ -51,7 +65,7 @@ struct Firefly {
 struct TrailParticle {
     engine::Vec2 position;
     engine::Vec2 velocity;
-    SDL_Color color = {91, 242, 224, 255};
+    SDL_Color color = PLAYER_COLOR;
     float life = 0.0f;
     float maxLife = 0.0f;
     float size = 3.0f;
@@ -89,14 +103,35 @@ void FillTriangle(SDL_Renderer *renderer, const SDL_FPoint &a,
                        static_cast<int>(indices.size()));
 }
 
+std::string Format(SDL_PRINTF_FORMAT_STRING const char *format, ...)
+    SDL_PRINTF_VARARG_FUNC(1);
+
+std::string Format(const char *format, ...) {
+    char text[128];
+    va_list args;
+    va_start(args, format);
+    SDL_vsnprintf(text, sizeof(text), format, args);
+    va_end(args);
+    return text;
+}
+
+void DrawText(SDL_Renderer *renderer, float x, float y, SDL_Color color,
+              const std::string &text) {
+    SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
+    SDL_RenderDebugText(renderer, x, y, text.c_str());
+}
+
+void DrawCenteredText(SDL_Renderer *renderer, float centerX, float y,
+                      SDL_Color color, const std::string &text) {
+    const float width = static_cast<float>(
+        text.size() * SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE);
+    DrawText(renderer, centerX - width * 0.5f, y, color, text);
+}
+
 void RequestQuit() {
     SDL_Event quitEvent{};
     quitEvent.type = SDL_EVENT_QUIT;
     SDL_PushEvent(&quitEvent);
-}
-
-bool SetWindowSize(engine::Engine &app, int width, int height) {
-    return SDL_SetWindowSize(app.GetWindow(), width, height);
 }
 
 class NeonGraveEscapeGame {
@@ -114,7 +149,7 @@ public:
 
     void Update(float dt) {
         ambientTime += dt;
-        UpdateFirefliesAndParticles(dt);
+        UpdateParticles(dt);
         collisionFlash = std::max(0.0f, collisionFlash - dt * 2.8f);
         jumpPulse = std::max(0.0f, jumpPulse - dt * 3.5f);
         landingPulse = std::max(0.0f, landingPulse - dt * 4.5f);
@@ -195,7 +230,7 @@ public:
         DrawFungalRuins(renderer, scale);
         DrawFireflies(renderer, scale);
         DrawExitPortal(renderer, scale);
-        DrawGroundPlatform(renderer, scale);
+        DrawPlatforms(renderer, scale);
         DrawHazards(renderer, scale);
         DrawRunes(renderer, scale);
         DrawCheckpoint(renderer, scale);
@@ -412,23 +447,16 @@ private:
         // Required static entity: visible, collidable, stationary, no gravity.
         groundPlatform.position = {90.0f, worldHeight - 202.5f};
         groundPlatform.size = {420.0f, 123.0f};
-        groundPlatform.velocity = {0.0f, 0.0f};
-        groundPlatform.color = {55, 62, 85, 255};
-        groundPlatform.affectedByGravity = false;
-        groundPlatform.active = true;
+        groundPlatform.color = PLATFORM_COLOR;
 
         // Required controllable entity: physics-owned vertical motion.
         player.size = {57.0f, 81.0f};
-        player.color = {91, 242, 224, 255};
+        player.color = PLAYER_COLOR;
         player.affectedByGravity = true;
-        player.active = true;
 
         // Required kinematic entity: explicit fixed-endpoint patrol path.
         patrolEnemy.size = {72.0f, 84.0f};
         patrolEnemy.color = {231, 67, 157, 255};
-        patrolEnemy.velocity = {0.0f, 0.0f};
-        patrolEnemy.affectedByGravity = false;
-        patrolEnemy.active = true;
 
         const std::array<SDL_FRect, PLATFORM_COUNT> route = {{
             {577.5f, 780.0f, 307.5f, 63.0f},
@@ -449,10 +477,7 @@ private:
         for (std::size_t i = 0; i < routePlatforms.size(); ++i) {
             routePlatforms[i].position = {route[i].x, route[i].y};
             routePlatforms[i].size = {route[i].w, route[i].h};
-            routePlatforms[i].velocity = {0.0f, 0.0f};
-            routePlatforms[i].color = {55, 62, 85, 255};
-            routePlatforms[i].affectedByGravity = false;
-            routePlatforms[i].active = true;
+            routePlatforms[i].color = PLATFORM_COLOR;
         }
 
         patrolLeftEndpoint = routePlatforms[PATROL_PLATFORM_INDEX].position.x + 30.0f;
@@ -466,26 +491,18 @@ private:
         };
 
         sentinelEnemy.size = {36.0f, 51.0f};
-        sentinelEnemy.position = {SENTINEL_BASE_X, 540.0f};
         sentinelEnemy.color = {255, 101, 114, 255};
-        sentinelEnemy.affectedByGravity = false;
-        sentinelEnemy.active = true;
 
         exitPortal.size = {72.0f, 138.0f};
         exitPortal.position = {
             routePlatforms.back().position.x + routePlatforms.back().size.x - 94.5f,
             routePlatforms.back().position.y - exitPortal.size.y
         };
-        exitPortal.velocity = {0.0f, 0.0f};
-        exitPortal.color = {106, 76, 174, 255};
-        exitPortal.affectedByGravity = false;
-        exitPortal.active = true;
 
         spawnPosition = {
             groundPlatform.position.x + 87.0f,
             groundPlatform.position.y - player.size.y
         };
-        checkpointPosition = spawnPosition;
 
         const std::array<SDL_FRect, HAZARD_COUNT> spikeBounds = {{
             {510.0f, 918.0f, 67.5f, 51.0f},
@@ -504,9 +521,6 @@ private:
         for (std::size_t i = 0; i < hazards.size(); ++i) {
             hazards[i].position = {spikeBounds[i].x, spikeBounds[i].y};
             hazards[i].size = {spikeBounds[i].w, spikeBounds[i].h};
-            hazards[i].color = {238, 63, 130, 255};
-            hazards[i].affectedByGravity = false;
-            hazards[i].active = true;
         }
 
         const std::array<engine::Vec2, RUNE_COUNT> runePositions = {{
@@ -516,9 +530,6 @@ private:
         for (std::size_t i = 0; i < runes.size(); ++i) {
             runes[i].position = runePositions[i];
             runes[i].size = {33.0f, 42.0f};
-            runes[i].color = {255, 216, 89, 255};
-            runes[i].affectedByGravity = false;
-            runes[i].active = true;
         }
     }
 
@@ -556,7 +567,7 @@ private:
         patrolEnemy.position.x = patrolLeftEndpoint;
         sentinelEnemy.position = {SENTINEL_BASE_X, 555.0f};
         routePlatforms[DISAPPEARING_PLATFORM_INDEX].active = true;
-        routePlatforms[DISAPPEARING_PLATFORM_INDEX].color = {55, 62, 85, 255};
+        routePlatforms[DISAPPEARING_PLATFORM_INDEX].color = PLATFORM_COLOR;
         disappearingWarning = false;
         lockedNotice = 0.0f;
         for (engine::Entity &rune : runes) {
@@ -568,7 +579,7 @@ private:
     void RespawnPlayer(bool afterDeath = true) {
         player.position = checkpointPosition;
         player.velocity = {0.0f, 0.0f};
-        player.color = {91, 242, 224, 255};
+        player.color = PLAYER_COLOR;
         player.active = true;
         grounded = true;
         escaped = false;
@@ -653,20 +664,27 @@ private:
         }
     }
 
+    // Moves along one axis and turns around at either end.
+    static void MoveBetween(float &position, float &direction, float distance,
+                            float low, float high) {
+        position += direction * distance;
+        if (position >= high) {
+            position = high;
+            direction = -1.0f;
+        } else if (position <= low) {
+            position = low;
+            direction = 1.0f;
+        }
+    }
+
     void UpdatePatrolEnemy(float dt) {
         if (!patrolEnemy.active) {
             return;
         }
         const float speed = ENEMY_PATROL_SPEED +
                             ENEMY_SPEED_PER_RUNE * static_cast<float>(runeCount);
-        patrolEnemy.position.x += patrolDirection * speed * dt;
-        if (patrolEnemy.position.x >= patrolRightEndpoint) {
-            patrolEnemy.position.x = patrolRightEndpoint;
-            patrolDirection = -1.0f;
-        } else if (patrolEnemy.position.x <= patrolLeftEndpoint) {
-            patrolEnemy.position.x = patrolLeftEndpoint;
-            patrolDirection = 1.0f;
-        }
+        MoveBetween(patrolEnemy.position.x, patrolDirection, speed * dt,
+                    patrolLeftEndpoint, patrolRightEndpoint);
 
         const float hover = std::sin(ambientTime * 2.6f) * 6.0f;
         patrolEnemy.position.y = routePlatforms[PATROL_PLATFORM_INDEX].position.y -
@@ -680,14 +698,8 @@ private:
         constexpr float upperEndpoint = 517.5f;
         constexpr float lowerEndpoint = 757.5f;
         const float speed = 108.0f + 18.0f * static_cast<float>(runeCount);
-        sentinelEnemy.position.y += sentinelDirection * speed * dt;
-        if (sentinelEnemy.position.y >= lowerEndpoint) {
-            sentinelEnemy.position.y = lowerEndpoint;
-            sentinelDirection = -1.0f;
-        } else if (sentinelEnemy.position.y <= upperEndpoint) {
-            sentinelEnemy.position.y = upperEndpoint;
-            sentinelDirection = 1.0f;
-        }
+        MoveBetween(sentinelEnemy.position.y, sentinelDirection, speed * dt,
+                    upperEndpoint, lowerEndpoint);
         sentinelEnemy.position.x = SENTINEL_BASE_X +
                                    std::sin(ambientTime * 2.0f) * 4.5f;
     }
@@ -706,7 +718,7 @@ private:
                 ? SDL_Color{230, 89, 178, 255}
                 : SDL_Color{91, 65, 116, 255};
         } else {
-            platform.color = {55, 62, 85, 255};
+            platform.color = PLATFORM_COLOR;
         }
     }
 
@@ -715,10 +727,8 @@ private:
         ResolveSolidPlatform(groundPlatform, previousPosition,
                              previousVerticalVelocity);
         for (const engine::Entity &platform : routePlatforms) {
-            if (platform.active) {
-                ResolveSolidPlatform(platform, previousPosition,
-                                     previousVerticalVelocity);
-            }
+            ResolveSolidPlatform(platform, previousPosition,
+                                 previousVerticalVelocity);
         }
     }
 
@@ -847,24 +857,16 @@ private:
             rune.active = false;
             ++runeCount;
             EmitBurst(15, {255, 221, 92, 255}, 232.5f);
-            if (i == 0) {
-                checkpointPosition = {
-                    routePlatforms[0].position.x + 27.0f,
-                    routePlatforms[0].position.y - player.size.y
-                };
-                checkpointIndex = 1;
-            } else if (i == 2) {
-                checkpointPosition = {
-                    routePlatforms[5].position.x + 18.0f,
-                    routePlatforms[5].position.y - player.size.y
-                };
-                checkpointIndex = 2;
-            } else if (i == 4) {
-                checkpointPosition = {
-                    routePlatforms[10].position.x + 18.0f,
-                    routePlatforms[10].position.y - player.size.y
-                };
-                checkpointIndex = 3;
+            for (std::size_t c = 0; c < CHECKPOINTS.size(); ++c) {
+                if (CHECKPOINTS[c].rune == i) {
+                    const engine::Entity &platform =
+                        routePlatforms[CHECKPOINTS[c].platform];
+                    checkpointPosition = {
+                        platform.position.x + CHECKPOINTS[c].offsetX,
+                        platform.position.y - player.size.y
+                    };
+                    checkpointIndex = static_cast<int>(c) + 1;
+                }
             }
         }
     }
@@ -931,7 +933,7 @@ private:
                 255
             };
         } else {
-            player.color = {91, 242, 224, 255};
+            player.color = PLAYER_COLOR;
         }
     }
 
@@ -940,12 +942,12 @@ private:
         if (!scalingDemoResized) {
             const int width = std::max(760, app.GetBaseWidth() * 17 / 20);
             const int height = std::max(440, app.GetBaseHeight() * 17 / 20);
-            scalingDemoResized = SetWindowSize(app, width, height);
+            scalingDemoResized = SDL_SetWindowSize(app.GetWindow(), width, height);
         }
         scalingNotice = 1.8f;
     }
 
-    void UpdateFirefliesAndParticles(float dt) {
+    void UpdateParticles(float dt) {
         for (TrailParticle &particle : trail) {
             if (!particle.active) {
                 continue;
@@ -978,7 +980,7 @@ private:
                          {-player.velocity.x * 0.12f + RandomRange(-24.0f, 24.0f),
                           RandomRange(-57.0f, -18.0f)},
                          RandomRange(0.28f, 0.48f), RandomRange(3.0f, 6.75f),
-                         {91, 242, 224, 255});
+                         PLAYER_COLOR);
             trailTimer = 0.045f;
         }
     }
@@ -1035,6 +1037,13 @@ private:
 
     float GetWorldScale() const {
         return app.GetScale();
+    }
+
+    // Draws an entity's rectangle where the camera sees it.
+    void DrawEntity(SDL_Renderer *renderer, float scale,
+                    engine::Entity entity) const {
+        entity.position.x -= cameraX;
+        entity.Draw(renderer, scale);
     }
 
     void DrawTwilightGradient(SDL_Renderer *renderer) const {
@@ -1294,7 +1303,7 @@ private:
                      {0.29f, 1.0f, 0.82f, 0.82f});
     }
 
-    void DrawGroundPlatform(SDL_Renderer *renderer, float scale) const {
+    void DrawPlatforms(SDL_Renderer *renderer, float scale) const {
         DrawStonePlatform(renderer, scale, groundPlatform, true);
         for (std::size_t i = 0; i < routePlatforms.size(); ++i) {
             DrawStonePlatform(renderer, scale, routePlatforms[i],
@@ -1325,9 +1334,7 @@ private:
                                      width + 6.0f * scale, 10.0f * scale};
         SDL_RenderFillRect(renderer, &glowInner);
 
-        engine::Entity platformVisual = platform;
-        platformVisual.position.x -= cameraX;
-        platformVisual.Draw(renderer, scale);
+        DrawEntity(renderer, scale, platform);
         SDL_SetRenderDrawColor(renderer, 86, 240, 183, 255);
         SDL_RenderLine(renderer, x, y, x + width, y);
 
@@ -1374,11 +1381,10 @@ private:
         FillCircle(renderer, centerX, centerY, 43.0f * scale,
                    unlocked ? SDL_Color{96, 255, 208, 42}
                             : SDL_Color{255, 69, 166, 18});
-        engine::Entity portalVisual = exitPortal;
-        portalVisual.position.x -= cameraX;
-        portalVisual.color = unlocked ? SDL_Color{57, 208, 172, 255}
-                                      : SDL_Color{106, 76, 174, 255};
-        portalVisual.Draw(renderer, scale);
+        engine::Entity portal = exitPortal;
+        portal.color = unlocked ? SDL_Color{57, 208, 172, 255}
+                                : SDL_Color{106, 76, 174, 255};
+        DrawEntity(renderer, scale, portal);
         const SDL_FRect inner = {
             ScreenX(exitPortal.position.x + 8.0f, scale),
             (exitPortal.position.y + 8.0f) * scale,
@@ -1434,9 +1440,7 @@ private:
                    {128, 255, 238, 19});
         FillCircle(renderer, centerX, centerY, auraRadius * 0.70f,
                    {172, 255, 244, 34});
-        engine::Entity playerVisual = player;
-        playerVisual.position.x -= cameraX;
-        playerVisual.Draw(renderer, scale);
+        DrawEntity(renderer, scale, player);
 
         const float faceY = (player.position.y + 19.0f) * scale;
         const SDL_Color bodyColor = player.color;
@@ -1510,9 +1514,7 @@ private:
                      {right - 9.0f * scale, top - 16.0f * scale},
                      {right - 3.0f * scale, top + 8.0f * scale},
                      {1.0f, 0.18f, 0.34f, 1.0f});
-        engine::Entity patrolVisual = patrolEnemy;
-        patrolVisual.position.x -= cameraX;
-        patrolVisual.Draw(renderer, scale);
+        DrawEntity(renderer, scale, patrolEnemy);
 
         SDL_SetRenderDrawColor(renderer, 91, 9, 64, 255);
         const SDL_FRect faceShadow = {
@@ -1594,9 +1596,7 @@ private:
                      {centerX, bottom + 12.0f * scale},
                      {right - 4.0f * scale, bottom},
                      {1.0f, 0.19f, 0.27f, 1.0f});
-        engine::Entity sentinelVisual = sentinelEnemy;
-        sentinelVisual.position.x -= cameraX;
-        sentinelVisual.Draw(renderer, scale);
+        DrawEntity(renderer, scale, sentinelEnemy);
         SDL_SetRenderDrawColor(renderer, 255, 226, 108, 255);
         const SDL_FRect eye = {
             centerX - 5.0f * scale, centerY - 4.0f * scale,
@@ -1612,6 +1612,13 @@ private:
         int width = 0;
         int height = 0;
         app.GetWindowSize(&width, &height);
+        const float centerX = width * 0.5f;
+        const float centerY = height * 0.5f;
+        constexpr SDL_Color gold = {255, 218, 92, 255};
+        constexpr SDL_Color mint = {126, 255, 207, 255};
+        constexpr SDL_Color pink = {255, 112, 176, 255};
+        constexpr SDL_Color pale = {218, 229, 255, 255};
+
         SDL_SetRenderDrawColor(renderer, 5, 10, 29, 205);
         const SDL_FRect panel = {14.0f, 14.0f,
                                  std::min(885.0f, static_cast<float>(width) - 28.0f),
@@ -1620,37 +1627,29 @@ private:
         SDL_SetRenderDrawColor(renderer, 74, 241, 213, 190);
         SDL_RenderRect(renderer, &panel);
 
-        SDL_SetRenderDrawColor(renderer, 139, 255, 226, 255);
-        SDL_RenderDebugTextFormat(renderer, 27.0f, 25.0f,
-                                  "NEON GRAVE ESCAPE   RUN: %05.1fs   LIVES: %d/%d",
-                                  runTime, MAX_DEATHS - deaths, MAX_DEATHS);
-        SDL_SetRenderDrawColor(renderer, 209, 222, 255, 255);
-        SDL_RenderDebugText(renderer, 27.0f, 43.0f,
-                            "MOVE: A/D OR LEFT/RIGHT   JUMP: SPACE   RESTART: R   EXIT: ESC");
-        SDL_SetRenderDrawColor(renderer, 255, 218, 92, 255);
-        SDL_RenderDebugTextFormat(renderer, 27.0f, 61.0f,
-                                  "RUNES: %d/6   GATE: %s   CHECKPOINT: %d/3",
-                                  runeCount,
-                                  runeCount == static_cast<int>(RUNE_COUNT)
-                                      ? "OPEN" : "LOCKED",
-                                  checkpointIndex);
-        SDL_SetRenderDrawColor(renderer, 255, 176, 225, 255);
-        SDL_RenderDebugTextFormat(renderer, 27.0f, 79.0f,
-                                  "SCALING: %s - PRESS T TO TOGGLE",
-                                  engine::Scaling::GetModeName());
-        SDL_SetRenderDrawColor(renderer, 167, 191, 233, 255);
-        SDL_RenderDebugText(renderer, 27.0f, 97.0f,
-                            "KEEP MOVING RIGHT. COLLECT 6 RUNES AND REACH THE MOON GATE.");
+        DrawText(renderer, 27.0f, 25.0f, {139, 255, 226, 255},
+                 Format("NEON GRAVE ESCAPE   RUN: %05.1fs   LIVES: %d/%d",
+                        runTime, MAX_DEATHS - deaths, MAX_DEATHS));
+        DrawText(renderer, 27.0f, 43.0f, {209, 222, 255, 255},
+                 "MOVE: A/D OR LEFT/RIGHT   JUMP: SPACE   RESTART: R   EXIT: ESC");
+        DrawText(renderer, 27.0f, 61.0f, gold,
+                 Format("RUNES: %d/6   GATE: %s   CHECKPOINT: %d/3", runeCount,
+                        runeCount == static_cast<int>(RUNE_COUNT) ? "OPEN"
+                                                                  : "LOCKED",
+                        checkpointIndex));
+        DrawText(renderer, 27.0f, 79.0f, {255, 176, 225, 255},
+                 Format("SCALING: %s - PRESS T TO TOGGLE",
+                        engine::Scaling::GetModeName()));
+        DrawText(renderer, 27.0f, 97.0f, {167, 191, 233, 255},
+                 "KEEP MOVING RIGHT. COLLECT 6 RUNES AND REACH THE MOON GATE.");
 
         if (scalingNotice > 0.0f) {
-            SDL_SetRenderDrawColor(renderer, 94, 255, 213, 255);
-            SDL_RenderDebugText(renderer, width * 0.5f - 76.0f,
-                                112.0f, "SCALING MODE CHANGED");
+            DrawCenteredText(renderer, centerX, 112.0f, {94, 255, 213, 255},
+                             "SCALING MODE CHANGED");
         }
         if (lockedNotice > 0.0f) {
-            SDL_SetRenderDrawColor(renderer, 255, 112, 176, 255);
-            SDL_RenderDebugText(renderer, width * 0.5f - 96.0f,
-                                132.0f, "THE MOON GATE NEEDS ALL 6 RUNES");
+            DrawCenteredText(renderer, centerX, 132.0f, pink,
+                             "THE MOON GATE NEEDS ALL 6 RUNES");
         }
         if (gameOver || awaitingDeathContinue || respawnCountdown > 0.0f) {
             SDL_SetRenderDrawColor(renderer, 2, 5, 15, 178);
@@ -1660,7 +1659,7 @@ private:
             SDL_RenderFillRect(renderer, &shade);
 
             const SDL_FRect lifePanel = {
-                width * 0.5f - 190.0f, height * 0.5f - 68.0f,
+                centerX - 190.0f, centerY - 68.0f,
                 380.0f, 136.0f
             };
             SDL_SetRenderDrawColor(renderer, 7, 13, 35, 245);
@@ -1672,61 +1671,43 @@ private:
             SDL_RenderRect(renderer, &lifePanel);
 
             if (gameOver) {
-                SDL_SetRenderDrawColor(renderer, 255, 91, 151, 255);
-                SDL_RenderDebugText(renderer, width * 0.5f - 36.0f,
-                                    height * 0.5f - 38.0f, "GAME OVER");
-                SDL_SetRenderDrawColor(renderer, 229, 218, 242, 255);
-                SDL_RenderDebugText(renderer, width * 0.5f - 68.0f,
-                                    height * 0.5f - 10.0f,
-                                    "ALL 10 LIVES WERE LOST");
-                SDL_SetRenderDrawColor(renderer, 255, 218, 92, 255);
-                SDL_RenderDebugText(renderer, width * 0.5f - 108.0f,
-                                    height * 0.5f + 25.0f,
-                                    "PRESS SPACE TO START A NEW RUN");
+                DrawCenteredText(renderer, centerX, centerY - 38.0f,
+                                 {255, 91, 151, 255}, "GAME OVER");
+                DrawCenteredText(renderer, centerX, centerY - 10.0f,
+                                 {229, 218, 242, 255}, "ALL 10 LIVES WERE LOST");
+                DrawCenteredText(renderer, centerX, centerY + 25.0f, gold,
+                                 "PRESS SPACE TO START A NEW RUN");
             } else if (awaitingDeathContinue) {
-                SDL_SetRenderDrawColor(renderer, 255, 112, 176, 255);
-                SDL_RenderDebugText(renderer, width * 0.5f - 76.0f,
-                                    height * 0.5f - 38.0f,
-                                    "ONE LIFE WAS LOST");
-                SDL_SetRenderDrawColor(renderer, 218, 229, 255, 255);
-                SDL_RenderDebugTextFormat(renderer, width * 0.5f - 72.0f,
-                                          height * 0.5f - 10.0f,
-                                          "LIVES REMAINING: %d",
-                                          MAX_DEATHS - deaths);
-                SDL_SetRenderDrawColor(renderer, 126, 255, 207, 255);
-                SDL_RenderDebugText(renderer, width * 0.5f - 92.0f,
-                                    height * 0.5f + 25.0f,
-                                    "PRESS SPACE TO CONTINUE");
+                DrawCenteredText(renderer, centerX, centerY - 38.0f, pink,
+                                 "ONE LIFE WAS LOST");
+                DrawCenteredText(renderer, centerX, centerY - 10.0f, pale,
+                                 Format("LIVES REMAINING: %d", MAX_DEATHS - deaths));
+                DrawCenteredText(renderer, centerX, centerY + 25.0f, mint,
+                                 "PRESS SPACE TO CONTINUE");
             } else {
                 const int seconds = std::clamp(
                     static_cast<int>(std::ceil(respawnCountdown)), 1, 3);
-                SDL_SetRenderDrawColor(renderer, 126, 255, 207, 255);
-                SDL_RenderDebugText(renderer, width * 0.5f - 36.0f,
-                                    height * 0.5f - 30.0f, "GET READY");
-                SDL_SetRenderDrawColor(renderer, 255, 218, 92, 255);
-                SDL_RenderDebugTextFormat(renderer, width * 0.5f - 64.0f,
-                                          height * 0.5f + 8.0f,
-                                          "RESUMING IN %d...", seconds);
+                DrawCenteredText(renderer, centerX, centerY - 30.0f, mint,
+                                 "GET READY");
+                DrawCenteredText(renderer, centerX, centerY + 8.0f, gold,
+                                 Format("RESUMING IN %d...", seconds));
             }
         }
         if (escaped) {
             SDL_SetRenderDrawColor(renderer, 5, 10, 29, 225);
             const SDL_FRect successPanel = {
-                width * 0.5f - 170.0f, height * 0.5f - 42.0f,
+                centerX - 170.0f, centerY - 42.0f,
                 340.0f, 102.0f
             };
             SDL_RenderFillRect(renderer, &successPanel);
             SDL_SetRenderDrawColor(renderer, 126, 255, 207, 255);
             SDL_RenderRect(renderer, &successPanel);
-            SDL_RenderDebugText(renderer, width * 0.5f - 55.0f,
-                                height * 0.5f - 22.0f, "GRAVE ESCAPED!");
-            SDL_SetRenderDrawColor(renderer, 218, 229, 255, 255);
-            SDL_RenderDebugTextFormat(renderer, width * 0.5f - 74.0f,
-                                      height * 0.5f,
-                                      "TIME %05.1fs   BEST %05.1fs",
-                                      runTime, bestTime);
-            SDL_RenderDebugText(renderer, width * 0.5f - 72.0f,
-                                height * 0.5f + 22.0f, "PRESS R TO PLAY AGAIN");
+            DrawCenteredText(renderer, centerX, centerY - 22.0f, mint,
+                             "GRAVE ESCAPED!");
+            DrawCenteredText(renderer, centerX, centerY, pale,
+                             Format("TIME %05.1fs   BEST %05.1fs", runTime, bestTime));
+            DrawCenteredText(renderer, centerX, centerY + 22.0f, pale,
+                             "PRESS R TO PLAY AGAIN");
         }
     }
 
@@ -1787,22 +1768,11 @@ private:
 int main(int argc, char **argv) {
     bool smokeTest = false;
     bool logicTest = false;
-    bool captureFrame = false;
-    bool capturePixelResized = false;
-    bool captureProportional = false;
     for (int i = 1; i < argc; ++i) {
         if (SDL_strcmp(argv[i], "--smoke-test") == 0) {
             smokeTest = true;
         } else if (SDL_strcmp(argv[i], "--logic-test") == 0) {
             logicTest = true;
-        } else if (SDL_strcmp(argv[i], "--capture-frame") == 0) {
-            captureFrame = true;
-        } else if (SDL_strcmp(argv[i], "--capture-pixel-resized") == 0) {
-            captureFrame = true;
-            capturePixelResized = true;
-        } else if (SDL_strcmp(argv[i], "--capture-proportional") == 0) {
-            captureFrame = true;
-            captureProportional = true;
         }
     }
 
@@ -1817,38 +1787,16 @@ int main(int argc, char **argv) {
         app.Shutdown();
         return passed ? 0 : 1;
     }
-    if (capturePixelResized || captureProportional) {
-        SetWindowSize(app, 1024, 576);
-    }
-    if (captureProportional) {
-        engine::Scaling::Toggle();
-    }
 
-    int verificationFrames = 0;
-    bool frameCaptured = false;
+    int smokeFrames = 0;
     app.Run(
         [&](float dt) {
             game.Update(dt);
-            if ((smokeTest || captureFrame) && ++verificationFrames >= 3) {
+            if (smokeTest && ++smokeFrames >= 3) {
                 RequestQuit();
             }
         },
-        [&]() {
-            game.Render();
-            if (captureFrame && !frameCaptured && verificationFrames >= 2) {
-                SDL_Surface *surface = SDL_RenderReadPixels(app.GetRenderer(), nullptr);
-                if (surface) {
-                    const char *path = captureProportional
-                        ? "/tmp/neon_grave_escape_proportional.bmp"
-                        : capturePixelResized
-                            ? "/tmp/neon_grave_escape_pixel_resized.bmp"
-                            : "/tmp/neon_grave_escape.bmp";
-                    SDL_SaveBMP(surface, path);
-                    SDL_DestroySurface(surface);
-                }
-                frameCaptured = true;
-            }
-        });
+        [&]() { game.Render(); });
 
     app.Shutdown();
     return 0;
