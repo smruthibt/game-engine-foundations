@@ -3,7 +3,7 @@
 My work from CSC 581, where we built a 2D game engine in C++ with SDL3 and ZeroMQ and then
 made games with it.
 
-The engine was built by Smruthi, Dilip and Swetha (Team 16). The games are my own.
+The engine was built by me, Dilip and Swetha (Team 16). The games are my own.
 
 ![Invaders](milestone-5/game/space_invaders/docs/screenshots/03_wave1_combat.png)
 
