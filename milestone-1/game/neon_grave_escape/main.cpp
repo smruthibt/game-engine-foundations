@@ -99,9 +99,9 @@ bool SetWindowSize(engine::Engine &app, int width, int height) {
     return SDL_SetWindowSize(app.GetWindow(), width, height);
 }
 
-class NeonGroveEscapeGame {
+class NeonGraveEscapeGame {
 public:
-    explicit NeonGroveEscapeGame(engine::Engine &engine)
+    explicit NeonGraveEscapeGame(engine::Engine &engine)
         : app(engine), viewportWidth(GAME_DESIGN_WIDTH),
           worldWidth(GAME_DESIGN_WIDTH * 3.125f),
           worldHeight(GAME_DESIGN_HEIGHT) {
@@ -388,7 +388,7 @@ public:
               "losing the tenth life ends the run");
 
         if (passed) {
-            std::cout << "All Neon Grove gameplay checks passed.\n";
+            std::cout << "All Neon Grave gameplay checks passed.\n";
         }
         return passed;
     }
@@ -1622,7 +1622,7 @@ private:
 
         SDL_SetRenderDrawColor(renderer, 139, 255, 226, 255);
         SDL_RenderDebugTextFormat(renderer, 27.0f, 25.0f,
-                                  "NEON GROVE ESCAPE   RUN: %05.1fs   LIVES: %d/%d",
+                                  "NEON GRAVE ESCAPE   RUN: %05.1fs   LIVES: %d/%d",
                                   runTime, MAX_DEATHS - deaths, MAX_DEATHS);
         SDL_SetRenderDrawColor(renderer, 209, 222, 255, 255);
         SDL_RenderDebugText(renderer, 27.0f, 43.0f,
@@ -1719,7 +1719,7 @@ private:
             SDL_SetRenderDrawColor(renderer, 126, 255, 207, 255);
             SDL_RenderRect(renderer, &successPanel);
             SDL_RenderDebugText(renderer, width * 0.5f - 55.0f,
-                                height * 0.5f - 22.0f, "GROVE ESCAPED!");
+                                height * 0.5f - 22.0f, "GRAVE ESCAPED!");
             SDL_SetRenderDrawColor(renderer, 218, 229, 255, 255);
             SDL_RenderDebugTextFormat(renderer, width * 0.5f - 74.0f,
                                       height * 0.5f,
@@ -1807,11 +1807,11 @@ int main(int argc, char **argv) {
     }
 
     engine::Engine app;
-    if (!app.Init("CSC 581 - Neon Grove Escape")) {
+    if (!app.Init("CSC 581 - Neon Grave Escape")) {
         return 1;
     }
 
-    NeonGroveEscapeGame game(app);
+    NeonGraveEscapeGame game(app);
     if (logicTest) {
         const bool passed = game.RunLogicVerification();
         app.Shutdown();
@@ -1839,10 +1839,10 @@ int main(int argc, char **argv) {
                 SDL_Surface *surface = SDL_RenderReadPixels(app.GetRenderer(), nullptr);
                 if (surface) {
                     const char *path = captureProportional
-                        ? "/tmp/neon_grove_escape_proportional.bmp"
+                        ? "/tmp/neon_grave_escape_proportional.bmp"
                         : capturePixelResized
-                            ? "/tmp/neon_grove_escape_pixel_resized.bmp"
-                            : "/tmp/neon_grove_escape.bmp";
+                            ? "/tmp/neon_grave_escape_pixel_resized.bmp"
+                            : "/tmp/neon_grave_escape.bmp";
                     SDL_SaveBMP(surface, path);
                     SDL_DestroySurface(surface);
                 }
