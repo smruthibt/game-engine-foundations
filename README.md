@@ -20,8 +20,7 @@ Invaders.
 - **Milestone 4:** Clockwork Dash again, now with events and replays.
 - **Milestone 5:** Bubble Shooter and Invaders. We added memory management.
 
-Each folder has its own copy of the engine as it was at that point, plus my report. In
-milestones 2 and 3, `team-engine` is the version we submitted as a team.
+Each folder has the engine as it was at that point, the team's engine write-up and my report.
 
 ## Running the games
 
