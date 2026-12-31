@@ -4,8 +4,8 @@ Coursework for CSC 581 (Game Engine Foundations) by Smruthi Bangalore Thandava M
 It follows a C++17 game engine, built on SDL3 and ZeroMQ, through five milestones, along
 with the games made on it.
 
-The engine was developed jointly by Team 16. The games and reports are my individual
-submissions.
+**Credits:** the engine was built by Team 16: Smruthi, Dilip and Swetha. The games and
+reports are my own individual work.
 
 ![Invaders, wave 1](milestone-5/game/space_invaders/docs/screenshots/03_wave1_combat.png)
 
