@@ -9,7 +9,7 @@ The engine was built by me, Dilip and Swetha (Team 16). The games are my own.
 
 ## What's here
 
-- **Milestone 1:** Neon Grave Escape, a platformer. The engine had basic physics, input and collision.
+- **Milestone 1:** Neon Grove Escape, a platformer. The engine had basic physics, input and collision.
 - **Milestone 2:** Towerfall, a multiplayer archery game. We added networking and timelines.
 - **Milestone 3:** Clockwork Dash, a multiplayer platform race. We moved to a component-based object model.
 - **Milestone 4:** Clockwork Dash again, now with events and replays.
@@ -46,7 +46,7 @@ cmake --build build
 
 Then start the game:
 
-- Milestone 1: `./build/neon_grave_escape`
+- Milestone 1: `./build/neon_grove_escape`
 - Milestone 2: `./build/game/towerfall --mode solo`
 - Milestones 3 and 4: `./build/clockwork_dash`
 

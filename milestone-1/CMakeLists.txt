@@ -18,7 +18,7 @@ add_library(engine STATIC
 target_include_directories(engine PUBLIC engine/include)
 target_link_libraries(engine PUBLIC SDL3::SDL3 SDL3_image::SDL3_image)
 
-foreach(GAME neon_grave_escape)
+foreach(GAME neon_grove_escape)
     add_executable(${GAME} game/${GAME}/main.cpp)
     target_link_libraries(${GAME} PRIVATE engine)
 endforeach()

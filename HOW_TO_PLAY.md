@@ -2,7 +2,7 @@
 
 See the [README](README.md) for how to build and start each game.
 
-## Neon Grave Escape (Milestone 1)
+## Neon Grove Escape (Milestone 1)
 
 **Goal:** collect all 6 runes, then reach the moon gate at the far right.
 
