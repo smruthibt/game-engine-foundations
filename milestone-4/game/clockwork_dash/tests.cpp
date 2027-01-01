@@ -1,7 +1,7 @@
 #include "FallenCogs.hpp"
-#include "Game.hpp"
 #include "GameEvents.hpp"
 #include "RaceReplay.hpp"
+#include "test_helpers.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -16,14 +16,7 @@
 using namespace engine;
 using namespace clockwork;
 namespace {
-int failures=0;
-void Check(bool ok,const char *name) { std::printf("%s %s\n",ok?"PASS":"FAIL",name); if(!ok) ++failures; }
 bool Near(float a,float b) { return std::fabs(a-b)<0.02f; }
-void MoveTo(GameObject &p,float x,float y=FLOOR_Y-60) {
-    p.Get<Transform>()->position={x,y};
-    p.Get<RigidBody>()->velocity={0,0};
-    p.Get<RigidBody>()->ground=NO_OBJECT;
-}
 GameObject *Kind(World &w,const char *kind) {
     GameObject *found=nullptr;
     w.Each<Transform>([&](GameObject &o,Transform &) { if(!found&&o.Kind()==kind) found=&o; });
@@ -36,7 +29,7 @@ void EarnCheckpoint(World &w,GameObject &p,int order) {
 // Leaves the runner flush under the first ledge, as physics does after a rising hit.
 GameObject &UnderLedge(World &w,GameObject &p) {
     auto &ledge=*Kind(w,"platform"); const auto &lt=*ledge.Get<Transform>();
-    MoveTo(p,lt.Center().x-22,lt.Bottom()); p.Get<RigidBody>()->grounded=false;
+    MoveTo(p,lt.Center().x-RUNNER_WIDTH/2,lt.Bottom()); p.Get<RigidBody>()->grounded=false;
     return ledge;
 }
 // Stands the runner at x on a surface whose top is `top`, then jumps holding `dir`
@@ -44,7 +37,7 @@ GameObject &UnderLedge(World &w,GameObject &p) {
 ObjectId Hop(World &w,GameObject &p,float x,float top,float hold,uint32_t dir=InputState::Right) {
     auto &k=*p.Get<Knockback>(); k.remaining=k.cooldown=0;
     auto &in=*p.Get<InputState>(); auto &body=*p.Get<RigidBody>();
-    double clock=0; MoveTo(p,x,top-60); in.buttons=0;
+    double clock=0; MoveTo(p,x,top-RUNNER_HEIGHT); in.buttons=0;
     for(int i=0;i<4;++i) Step(w,1.0f/120,clock);
     for(int i=0;i<240;++i) {
         in.buttons=(i==0?InputState::Jump:0u)|(i<hold*120?dir:0u);
@@ -67,7 +60,7 @@ bool LandsOn(World &w,GameObject &p,const GameObject &ledge,uint32_t dir) {
 void Drink(World &w,GameObject &p,GameObject &platform) {
     platform.Get<PotionPlatform>()->opened=true;
     const auto &lt=*platform.Get<Transform>();
-    MoveTo(p,PotionArea(lt).Left(),lt.Top()-60); ResolveCourse(w);
+    MoveTo(p,PotionArea(lt).Left(),lt.Top()-RUNNER_HEIGHT); ResolveCourse(w);
 }
 std::vector<GameObject *> PotionPlatforms(World &w) {
     std::vector<GameObject *> found; w.Each<PotionPlatform>([&](GameObject &o,PotionPlatform &) { found.push_back(&o); });
@@ -97,7 +90,7 @@ int main() {
         GameObject *platform=nullptr; int index=0;
         ride.Each<PathMover>([&](GameObject &o,PathMover &) { if(o.Kind()=="mover"&&index++==selected) platform=&o; });
         const auto &pt=*platform->Get<Transform>();
-        MoveTo(rider,pt.Left()+60,pt.Top()-60);
+        MoveTo(rider,pt.Left()+60,pt.Top()-RUNNER_HEIGHT);
         systems::StepPhysics(ride,1.0f/120,PhysicsSettings{},OwnedBy(0));
         double clock=0;
         for(int i=0;i<120;++i) Step(ride,1.0f/120,clock);
@@ -134,7 +127,7 @@ int main() {
     Transform corner(saw.Get<Transform>()->Left()-5,saw.Get<Transform>()->Top()-5,7,7);
     Check(!HitsHazard(corner,*saw.Get<Transform>(),*saw.Get<Hazard>()),"saw collision is circular, not its empty bounding-box corners");
     const auto &electric=*Kind(w,"electric")->Get<Transform>();
-    ra.protection=0; MoveTo(a,electric.Left(),electric.Bottom()-60);
+    ra.protection=0; MoveTo(a,electric.Left(),electric.Bottom()-RUNNER_HEIGHT);
     UpdateHazards(w,1); ResolveCourse(w);
     Check(a.Get<Respawn>()->deaths==2,"electric barrier is passable while off");
     UpdateHazards(w,2.5); ResolveCourse(w);
@@ -169,7 +162,7 @@ int main() {
         double clock=0;
         rp.elapsed=12; rp.checkpoint=1; p.Get<Respawn>()->spawnIndex=101;
         rp.protection=1e6f; // a saw patrols nearby; this block tests ledges only
-        MoveTo(p,lt.Center().x-22); in.buttons=0; Step(arena,0.05f,clock);
+        MoveTo(p,lt.Center().x-RUNNER_WIDTH/2); in.buttons=0; Step(arena,0.05f,clock);
         const float start=p.Get<Transform>()->Left();
         bool bumped=false,below=true,landed=false,held=true; float shove=0,flash=0;
         for(int i=0;i<120;++i) {
@@ -222,16 +215,16 @@ int main() {
             in.buttons=buttons;
             for(int i=0;i<static_cast<int>(seconds*120+0.5f);++i) { Step(arena,1.0f/120,clock); since+=1.0f/120; }
         };
-        MoveTo(p,lt.Center().x-22); run(0,0.05f);
+        MoveTo(p,lt.Center().x-RUNNER_WIDTH/2); run(0,0.05f);
         for(int i=0;i<90&&!state.opened;++i) run(i==0?InputState::Jump:0u,1.0f/120);
         Check(state.opened&&!state.taken&&boost.remaining==0,"bumping a potion platform from below opens it and reveals the potion");
         const Transform area=PotionArea(lt);
-        MoveTo(p,area.Left()-50,lt.Top()-60); run(0,0.05f);
+        MoveTo(p,area.Left()-50,lt.Top()-RUNNER_HEIGHT); run(0,0.05f);
         for(int i=0;i<60&&!state.taken;++i) run(InputState::Right,1.0f/120);
         since=0;
         Check(state.taken&&boost.remaining>6.9f&&Near(pt.size.x,RUNNER_WIDTH*1.25f)&&Near(pt.size.y,RUNNER_HEIGHT*1.25f)&&Near(pt.Bottom(),lt.Top()),
               "touching the potion drinks it: the runner grows 1.25x about its feet");
-        MoveTo(q,area.Left(),lt.Top()-60); ResolveCourse(arena);
+        MoveTo(q,area.Left(),lt.Top()-RUNNER_HEIGHT); ResolveCourse(arena);
         Check(q.Get<Boost>()->remaining==0,"each potion can be drunk only once");
         MoveTo(p,5600,FLOOR_Y-pt.size.y); run(0,0.05f);
         const float from=pt.Left(); run(InputState::Right,0.5f);
@@ -464,7 +457,7 @@ int main() {
             }
             return false;
         };
-        auto toSaw=[&]() { MoveTo(runner,Kind(rw,"saw")->Get<Transform>()->Center().x-22); };
+        auto toSaw=[&]() { MoveTo(runner,Kind(rw,"saw")->Get<Transform>()->Center().x-RUNNER_WIDTH/2); };
 
         frame();
         Check(replay.Recorder().Recording()&&replay.View().recording,"recording starts with the race, by a replay_record_start event");
@@ -567,7 +560,7 @@ int main() {
         auto steps=[&](int n) { for(int i=0;i<n;++i) Step(ew,1.0f/120,clock,{},&race); };
 
         GameObject &saw=*Kind(ew,"saw");
-        MoveTo(runner,saw.Get<Transform>()->Center().x-22);
+        MoveTo(runner,saw.Get<Transform>()->Center().x-RUNNER_WIDTH/2);
         steps(1);
         const Event hit=with(saw.Id());
         Check(hit.Is(events::COLLISION)&&hit.GetObject("a")==runner.Id()&&runner.Get<Respawn>()->deaths==0,
@@ -592,7 +585,7 @@ int main() {
 
         seen.clear();
         GameObject &ledge=*Kind(ew,"platform"); const auto &lt=*ledge.Get<Transform>();
-        MoveTo(runner,lt.Center().x-22,lt.Bottom()+1); runner.Get<RigidBody>()->velocity.y=-400;
+        MoveTo(runner,lt.Center().x-RUNNER_WIDTH/2,lt.Bottom()+1); runner.Get<RigidBody>()->velocity.y=-400;
         steps(1);
         const Event bump=with(ledge.Id());
         Check(bump.GetText("side")=="ceiling"&&runner.Get<Knockback>()->remaining>0&&
@@ -615,7 +608,7 @@ int main() {
         Timeline clock; // real time: the respawn delay waits on it
         EventManager manager(&clock);
         RaceEvents raceEvents(manager,dw,{},0.1);
-        MoveTo(p,Kind(dw,"saw")->Get<Transform>()->Center().x-22);
+        MoveTo(p,Kind(dw,"saw")->Get<Transform>()->Center().x-RUNNER_WIDTH/2);
         double seconds=0;
         for(int i=0;i<3;++i) Step(dw,1.0f/120,seconds,{},&raceEvents);
         const Vec2 at=p.Get<Transform>()->position;
@@ -635,7 +628,7 @@ int main() {
         mine.Get<Racer>()->countdown=theirs.Get<Racer>()->countdown=0;
         EventManager manager;
         RaceEvents raceEvents(manager,ow,OwnedBy(0),0.0);
-        MoveTo(theirs,Kind(ow,"saw")->Get<Transform>()->Center().x-22);
+        MoveTo(theirs,Kind(ow,"saw")->Get<Transform>()->Center().x-RUNNER_WIDTH/2);
         double seconds=0;
         for(int i=0;i<3;++i) Step(ow,1.0f/120,seconds,OwnedBy(0),&raceEvents);
         Check(theirs.Get<Respawn>()->deaths==0&&!theirs.Get<Racer>()->down,"an ownership-filtered simulation ignores runners outside its authority");
@@ -661,7 +654,7 @@ int main() {
         // Stands a runner on the floor at x by its real height: a boosted runner is taller.
         auto standAt=[&](GameObject &p,float x) { MoveTo(p,x,FLOOR_Y-p.Get<Transform>()->size.y); };
         auto die=[&](GameObject &p) { // into the first saw, unprotected
-            p.Get<Racer>()->protection=0; standAt(p,Kind(cw,"saw")->Get<Transform>()->Center().x-22); steps(3);
+            p.Get<Racer>()->protection=0; standAt(p,Kind(cw,"saw")->Get<Transform>()->Center().x-RUNNER_WIDTH/2); steps(3);
         };
 
         die(runner);
@@ -676,7 +669,7 @@ int main() {
 
         die(runner);
         wait(0.08); // back on its spawn point, protected from the saw for a moment
-        standAt(runner,Kind(cw,"cog")->Get<Transform>()->Center().x-22);
+        standAt(runner,Kind(cw,"cog")->Get<Transform>()->Center().x-RUNNER_WIDTH/2);
         steps(2);
         Check(onCourse()==0&&count(COG_TAKEN)==1&&runner.Get<Boost>()->remaining>COG_BOOST_SECONDS-0.1f,
               "a runner touching a cog takes it: the cog goes, the runner gets the cog's 20 s boost, and cog_taken is raised");
@@ -691,7 +684,7 @@ int main() {
         wait(0.08);
         GiveBoost(runner); // a potion's boost, shorter than a cog's
         const float spot=Kind(cw,"cog")->Get<Transform>()->Center().x;
-        standAt(runner,spot-22); standAt(other,spot-22); other.Get<Racer>()->protection=1;
+        standAt(runner,spot-RUNNER_WIDTH/2); standAt(other,spot-RUNNER_WIDTH/2); other.Get<Racer>()->protection=1;
         steps(2);
         Check(count(COG_TAKEN)==2&&onCourse()==0&&other.Get<Boost>()->remaining==0&&runner.Get<Boost>()->remaining>COG_BOOST_SECONDS-0.1f,
               "two runners on one cog: one takes it, and the cog tops a potion's boost up to 20 s");

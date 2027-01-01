@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <random>
 #include <vector>
 
 namespace clockwork {
@@ -45,6 +44,11 @@ SDL_Color PlayerColor(int owner) {
     return colors[static_cast<unsigned>(owner) % 4];
 }
 
+bool Running(const GameObject &o) {
+    const auto *r = o.Get<Racer>();
+    return r && r->countdown <= 0 && !r->finished && !r->down;
+}
+
 namespace {
 constexpr float HEAD_BUMP = 260; // downward shove after rising into a ledge
 constexpr float RUN_SPEED = 400;
@@ -64,7 +68,7 @@ GameObject &Box(World &w, const char *kind, float x, float y, float width, float
 }
 void Spawn(World &w, int index, float x) {
     GameObject &o = w.Create("spawn");
-    o.Add<Transform>(x, FLOOR_Y - 60, 44, 60);
+    o.Add<Transform>(x, FLOOR_Y - RUNNER_HEIGHT, RUNNER_WIDTH, RUNNER_HEIGHT);
     o.Add<SpawnPoint>(index);
     o.Add<NetIdentity>(); // deliberately no Renderable
 }
@@ -87,11 +91,8 @@ void Barrier(World &w, float x, float offset) {
     auto &h = o.Add<Hazard>(); h.type = Hazard::Type::Electric; h.offset = offset;
     o.Add<Collider>(Collider::Type::Trigger);
 }
-// Racing: past the countdown, not finished, and not down between a death and its spawn.
-bool Running(const GameObject &o) {
-    const auto *r = o.Get<Racer>();
-    return r && r->countdown <= 0 && !r->finished && !r->down;
-}
+// Whether this process simulates the object; an empty filter means all of them.
+bool Simulates(const ObjectFilter &authority, const GameObject &o) { return !authority || authority(o); }
 // Resizes a runner about its feet, so growing never sinks it into what it stands on.
 void Resize(GameObject &p, float scale) {
     auto &t = *p.Get<Transform>();
@@ -149,7 +150,7 @@ void ResolveStomps(World &w, const ObjectFilter &authority, RaceEvents *race) {
     std::vector<GameObject *> runners;
     w.Each<Racer>([&](GameObject &o, Racer &) { if (Running(o)) runners.push_back(&o); });
     for (auto *stomper : runners) {
-        if (authority && !authority(*stomper)) continue;
+        if (!Simulates(authority, *stomper)) continue;
         auto &body = *stomper->Get<RigidBody>();
         if (body.velocity.y <= 0) continue;
         const auto &feet = *stomper->Get<Transform>();
@@ -211,8 +212,6 @@ void GiveBoost(GameObject &p, float remaining) {
     p.Get<Boost>()->remaining = remaining;
 }
 
-void RemoveBoost(GameObject &p) { EndBoost(p); }
-
 void BuildCourse(World &w) {
     // Four distinct workshop decks separated by pits that require timing jumps.
     const float decks[][2] = {{0,1500}, {1920,1260}, {3740,1240}, {5480,920}};
@@ -240,11 +239,10 @@ void BuildCourse(World &w) {
     MovingPlatform(w, 5310, 610, 0, 110, 3.6f);
 
     for (int i = 0; i < 4; ++i) Spawn(w, i, 90.0f + 56 * i);
-    const float checks[] = {2020, 3860, 5540};
     for (int i = 0; i < CHECKPOINTS; ++i) {
-        Spawn(w, 101 + i, checks[i] + 50);
+        Spawn(w, 101 + i, CHECKPOINT_X[i] + 50);
         auto &o = w.Create("checkpoint");
-        o.Add<Transform>(checks[i], FLOOR_Y - 210, 140, 210);
+        o.Add<Transform>(CHECKPOINT_X[i], FLOOR_Y - 210, 140, 210);
         o.Add<NetIdentity>(); // invisible progress trigger; no Renderable
         auto &c = o.Add<Checkpoint>(); c.order = i + 1; c.spawn = 101 + i;
         o.Add<Collider>(Collider::Type::Trigger);
@@ -267,27 +265,6 @@ void BuildCourse(World &w) {
     finish.Add<Finish>(); finish.Add<Collider>(Collider::Type::Trigger);
     systems::MovePaths(w, 0);
     UpdateHazards(w, 0);
-}
-
-void AddBenchObjects(World &w, int moving, int statics) {
-    // A fixed seed, so both sides of a comparison simulate and send the same scene.
-    // Heights stay above the spawns (y 680) even at the bottom of a vertical path.
-    std::mt19937 rng(481);
-    std::uniform_real_distribution<float> across(0, LEVEL_WIDTH - 260), high(140, 520), period(3, 6);
-    const SDL_Color colors[] = {{52, 230, 196, 255}, {96, 165, 250, 255}, {167, 139, 250, 255}};
-    for (int i = 0; i < statics; ++i) {
-        const float x = across(rng), y = high(rng);
-        Ledge(w, x, y, 140.0f + 20 * (i % 5), 22.0f + 2 * (i % 4), colors[i % 3]);
-    }
-    for (int i = 0; i < moving; ++i) {
-        const float x = across(rng), y = high(rng), seconds = period(rng);
-        switch (i % 3) { // the course's three patterns
-        case 0: MovingPlatform(w, x, y, 200, 0, seconds); break;
-        case 1: MovingPlatform(w, x, y, 0, 120, seconds); break;
-        default: MovingPlatform(w, x, y, 0, 0, seconds, 80); break;
-        }
-    }
-    systems::MovePaths(w, 0);
 }
 
 GameObject &AddPlayer(World &w, int owner) {
@@ -341,7 +318,7 @@ bool HitsHazard(const Transform &player, const Transform &area, const Hazard &h)
 }
 
 void ResolveCourse(World &w, const ObjectFilter &authority, RaceEvents *race) {
-    const ObjectFilter racing = [&](const GameObject &o) { return Running(o) && (!authority || authority(o)); };
+    const ObjectFilter racing = [&](const GameObject &o) { return Running(o) && Simulates(authority, o); };
     if (race) {
         race->FindPits(racing); // "death" events, from the engine's RespawnEvents
     } else {
@@ -354,7 +331,7 @@ void ResolveCourse(World &w, const ObjectFilter &authority, RaceEvents *race) {
     }
 
     w.Each<Racer, Transform, Respawn>([&](GameObject &p, Racer &r, Transform &t, Respawn &respawn) {
-        if (!Running(p) || (authority && !authority(p))) return;
+        if (!Running(p) || !Simulates(authority, p)) return;
         GameObject *hazard = nullptr;
         if (r.protection <= 0) {
             w.Each<Transform, Hazard>([&](GameObject &o, Transform &area, Hazard &h) {
@@ -395,30 +372,30 @@ void Step(World &w, float dt, double &seconds, const ObjectFilter &authority, Ra
         UpdateHazards(w, seconds);
         w.Each<Impact>([&](GameObject &, Impact &hit) { hit.amount = std::max(0.0f, hit.amount - h * 4); });
         w.Each<Knockback>([&](GameObject &p, Knockback &k) {
-            if (authority && !authority(p)) return;
+            if (!Simulates(authority, p)) return;
             k.remaining = std::max(0.0f, k.remaining - h);
             k.cooldown = std::max(0.0f, k.cooldown - h);
         });
         w.Each<Dash>([&](GameObject &p, Dash &d) {
-            if (authority && !authority(p)) return;
+            if (!Simulates(authority, p)) return;
             d.remaining = std::max(0.0f, d.remaining - h);
             d.cooldown = std::max(0.0f, d.cooldown - h);
         });
         w.Each<Boost>([&](GameObject &p, Boost &b) {
-            if (authority && !authority(p)) return;
+            if (!Simulates(authority, p)) return;
             b.stomped = std::max(0.0f, b.stomped - h);
             if (b.remaining > 0 && (b.remaining -= h) <= 0) EndBoost(p);
         });
         // Fallen cogs age towards rust, for the eye only: the rust itself is a delayed event.
-        w.Each<Cog>([&](GameObject &o, Cog &c) { if (!authority || authority(o)) c.age += h; });
+        w.Each<Cog>([&](GameObject &o, Cog &c) { if (Simulates(authority, o)) c.age += h; });
         // The boost speeds up running on the ground only; in the air a jump keeps its
         // normal reach, so pits still need the moving platforms.
         w.Each<Boost, PlatformerController, RigidBody>([&](GameObject &p, Boost &b, PlatformerController &pc, RigidBody &body) {
-            if (authority && !authority(p)) return;
+            if (!Simulates(authority, p)) return;
             pc.moveSpeed = b.remaining > 0 && body.grounded ? RUN_SPEED * BOOST_SPEED : RUN_SPEED;
         });
         w.Each<Racer, InputState>([&](GameObject &p, Racer &r, InputState &in) {
-            if (authority && !authority(p)) return;
+            if (!Simulates(authority, p)) return;
             const bool restart = (in.buttons & RESTART) != 0;
             // Not while down: the pending spawn event would move the new run's runner.
             if (restart && !r.restartHeld && !r.down) Restart(w, p);
@@ -429,18 +406,18 @@ void Step(World &w, float dt, double &seconds, const ObjectFilter &authority, Ra
         });
         systems::ApplyControllers(w, [&](const GameObject &o) {
             const auto *k = o.Get<Knockback>();
-            return (!authority || authority(o)) && Running(o) && (!k || k->remaining <= 0);
+            return Simulates(authority, o) && Running(o) && (!k || k->remaining <= 0);
         });
         // The controller normally writes horizontal velocity every tick; a bumped
         // runner instead drops straight down under the engine's gravity and collisions.
         w.Each<Knockback, RigidBody>([&](GameObject &p, Knockback &k, RigidBody &body) {
-            if ((!authority || authority(p)) && Running(p) && k.remaining > 0) body.velocity.x = 0;
+            if (Simulates(authority, p) && Running(p) && k.remaining > 0) body.velocity.x = 0;
         });
         // The "dash" input chord: a fresh press of DASH on the ground starts one dash,
         // which then overrides the controller's running speed until it runs out or the
         // runner leaves the ground (a jump, or running off an edge).
         w.Each<Dash, InputState, RigidBody>([&](GameObject &p, Dash &d, InputState &in, RigidBody &body) {
-            if (authority && !authority(p)) return;
+            if (!Simulates(authority, p)) return;
             const bool pressed = (in.buttons & DASH) != 0;
             const auto *k = p.Get<Knockback>();
             const bool free = Running(p) && body.grounded && (!k || k->remaining <= 0);
@@ -456,10 +433,10 @@ void Step(World &w, float dt, double &seconds, const ObjectFilter &authority, Ra
             if (d.remaining > 0) body.velocity.x = static_cast<float>(d.direction) * DASH_SPEED;
         });
         // With events, physics also reports what each runner ran into.
-        systems::StepPhysics(w, h, PhysicsSettings{}, [&](const GameObject &o) { return Running(o) && (!authority || authority(o)); },
+        systems::StepPhysics(w, h, PhysicsSettings{}, [&](const GameObject &o) { return Running(o) && Simulates(authority, o); },
                              race ? race->Contacts() : nullptr);
         w.Each<Racer, Transform>([&](GameObject &p, Racer &, Transform &t) {
-            if (authority && !authority(p)) return;
+            if (!Simulates(authority, p)) return;
             t.position.x = std::clamp(t.position.x, 0.0f, LEVEL_WIDTH - t.size.x);
         });
         ResolveCourse(w, authority, race);

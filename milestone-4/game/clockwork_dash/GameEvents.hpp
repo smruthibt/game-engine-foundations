@@ -18,6 +18,8 @@ inline constexpr const char *RACE_NOTICE = "race_notice";
 // reaches the server only, never the other clients.
 std::vector<engine::EventType> ClientRequestEvents();   // for SceneClient::ShareEvents
 std::vector<engine::EventType> ServerBroadcastEvents(); // for SceneServer::ShareEvents
+// Whether a client received this event from the server, rather than raising it itself.
+bool FromServer(const engine::Event &e);
 class ServerRaceNetwork {
 public:
     ServerRaceNetwork(engine::SceneServer &scene, engine::EventManager &manager);
@@ -84,7 +86,7 @@ private:
 };
 
 // Milestone 4: the race's collisions, deaths and spawns, through the event system. The
-// game passes one of these to Step() wherever it simulates - practice, the server, each
+// game passes one of these to Step() wherever it simulates - practice and the
 // server - and then:
 //   - physics reports what each runner ran into, and the course adds the meetings
 //     physics cannot see: a runner touching a live hazard, a runner landing on another's
@@ -114,8 +116,6 @@ public:
     void Touch(engine::GameObject &runner, engine::GameObject &other, engine::Contact::Side side);
     void Touch(engine::GameObject &runner, engine::GameObject &hazard); // side from where it is
     void EndStep(); // this step's meetings become collision events; what is due is handled
-
-    engine::EventManager &Manager() { return manager; }
 
 private:
     void OnCollision(const engine::Event &e);

@@ -11,7 +11,7 @@
 # screenshot and --seconds when it leaves. Timings drift by a few milliseconds from run
 # to run, so check each picture.
 #
-# Run from the repository root after building:   sh game/clockwork_dash/take_screenshots.sh
+# Run from the milestone-4 folder after building:   sh game/clockwork_dash/take_screenshots.sh
 set -e
 GAME=./build/clockwork_dash
 OUT=game/clockwork_dash/screenshots

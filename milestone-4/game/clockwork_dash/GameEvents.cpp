@@ -40,6 +40,7 @@ std::string MeetingOf(const GameObject &other, const std::string &side) { return
 
 std::vector<EventType> ClientRequestEvents() { return {RESTART_REQUEST}; }
 std::vector<EventType> ServerBroadcastEvents() { return {RACE_NOTICE}; }
+bool FromServer(const Event &e) { return e.remote && e.source == SOURCE_LOCAL; }
 
 ServerRaceNetwork::ServerRaceNetwork(SceneServer &scene, EventManager &m) : manager(m) {
     // Only restart requests may enter the authoritative gameplay event manager.

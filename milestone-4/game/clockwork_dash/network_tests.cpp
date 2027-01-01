@@ -1,6 +1,6 @@
 #include "FallenCogs.hpp"
-#include "Game.hpp"
 #include "GameEvents.hpp"
+#include "test_helpers.hpp"
 #include "engine/Engine.hpp"
 #include "engine/Network.hpp"
 
@@ -15,8 +15,6 @@
 using namespace engine;
 using namespace clockwork;
 namespace {
-int failures=0;
-void Check(bool ok,const char *name) { std::printf("%s %s\n",ok?"PASS":"FAIL",name); if(!ok) ++failures; }
 bool Wait(const std::function<bool()> &condition,int ms=3000) {
     const auto deadline=std::chrono::steady_clock::now()+std::chrono::milliseconds(ms);
     do { if(condition()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(8)); } while(std::chrono::steady_clock::now()<deadline);
@@ -53,14 +51,14 @@ struct ClientRunner {
     int Notices(const std::string &kind,ObjectId object) {
         std::lock_guard<std::mutex> lock(mutex);
         int n=0;
-        for(const auto &e:notices) if(e.remote&&e.source==SOURCE_LOCAL&&e.GetText("kind")==kind&&e.GetObject("object")==object) ++n;
+        for(const auto &e:notices) if(FromServer(e)&&e.GetText("kind")==kind&&e.GetObject("object")==object) ++n;
         return n;
     }
     // Notices whose "other" is `other`: a cog notice names the runner that dropped or took it.
     int NoticesAbout(const std::string &kind,ObjectId other) {
         std::lock_guard<std::mutex> lock(mutex);
         int n=0;
-        for(const auto &e:notices) if(e.remote&&e.source==SOURCE_LOCAL&&e.GetText("kind")==kind&&e.GetObject("other")==other) ++n;
+        for(const auto &e:notices) if(FromServer(e)&&e.GetText("kind")==kind&&e.GetObject("other")==other) ++n;
         return n;
     }
     bool Start() {
@@ -83,7 +81,6 @@ struct ClientRunner {
     ~ClientRunner() { Stop(); }
     bool Read(const std::function<bool(World &)> &predicate) { std::lock_guard<std::mutex> lock(mutex); return predicate(scene.GetWorld()); }
 };
-int Players(World &w) { int count=0; w.Each<Racer>([&](GameObject &,Racer &) { ++count; }); return count; }
 
 void Round(int port,NetOptions options) {
     std::printf("\nNETWORK %s\n",options.Describe().c_str());
@@ -126,7 +123,7 @@ void Round(int port,NetOptions options) {
                     if(centre==0||t.Left()<left) { left=t.Left(); centre=t.Center().x; }
                 });
                 auto *p=Player(server.GetWorld(),id);
-                p->Get<Transform>()->position={centre-22,FLOOR_Y-60};
+                p->Get<Transform>()->position={centre-RUNNER_WIDTH/2,FLOOR_Y-RUNNER_HEIGHT};
                 p->Get<RigidBody>()->velocity={0,0};
             }
             clients[0]->buttons=InputState::Jump;
@@ -193,7 +190,7 @@ void Round(int port,NetOptions options) {
                 server.GetWorld().Each<Cog,Transform>([&](GameObject &,Cog &,Transform &t) {
                     if(t.Center().x>=1000) return;
                     p->Get<Racer>()->protection=5; // safe beside the saw
-                    p->Get<Transform>()->position={t.Center().x-22,FLOOR_Y-60};
+                    p->Get<Transform>()->position={t.Center().x-RUNNER_WIDTH/2,FLOOR_Y-RUNNER_HEIGHT};
                     p->Get<RigidBody>()->velocity={0,0};
                 });
             }

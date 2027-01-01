@@ -17,7 +17,7 @@ event system. See [How the game uses the engine](#how-the-game-uses-the-engine) 
 ## Build and run
 
 You need SDL3, SDL3_image and ZeroMQ. On macOS:
-`brew install sdl3 sdl3_image zeromq cppzmq`. From the repository root:
+`brew install sdl3 sdl3_image zeromq cppzmq`. From this folder:
 
 ```sh
 cmake -S . -B build -DBUILD_TESTING=ON
@@ -55,7 +55,7 @@ The client-server race is the mode that shows networked events (Part 1.2).
 
 ## How the game uses the engine
 
-| Rubric item | In the game | Code | Write-up figures |
+| Rubric item | In the game | Code | Report figures |
 | --- | --- | --- | --- |
 | Input events | Every key that goes down or up becomes an `input` event. Handling it updates the runner's intent, which is copied onto the runner each frame. No gameplay code reads SDL events. | `LocalInput`, `GameEvents.cpp` | 2, 3, 10, 11 |
 | Input chord | The engine's `ChordEvents` raises a `chord` named `dash` when Down and a direction go down within 0.2 s of each other. The handler holds the `DASH` button, and the simulation turns it into a dash. | `LocalInput`, `Dash` in `Game.cpp` | 2, 3 |
@@ -70,7 +70,7 @@ Each window, and the server, has one `EventManager`, and the game's `Timeline` s
 its events. In practice, the window simulates its own runner, so the
 race's collision, death and spawn events are raised and handled locally. In
 client-server mode, the server simulates and the clients hear about the results as
-`race_notice` events. A notice never re-runs physics on a client. `NETWORK_EVENTS.md`
+`race_notice` events. A notice never re-runs physics on a client. [NETWORK_EVENTS.md](game/clockwork_dash/NETWORK_EVENTS.md)
 gives the details, including which events each side may send.
 
 ## Replay
@@ -126,46 +126,17 @@ through events:
 | `--shot-at T` | Takes that screenshot T seconds in instead, so a window can keep running after it. |
 | `--replay-after N` | Raises `replay_play` N seconds in. |
 
-## Screenshots
+## Retaking the report's figures
 
-`screenshots/` holds the write-up's figures and the logs behind its listings. All of them
-come from client-server races with scripted keys. Two scripts make them, both run from the
-repository root after building.
+The figures and event logs are in `report_sbangal6.pdf`. Two scripts retake them from
+client-server races with scripted keys, and save them in `game/clockwork_dash/screenshots/`.
+Run both from this folder, after building.
 
-- `sh game/clockwork_dash/take_screenshots.sh` takes the single-window figures. These are
-  frames that the game saves itself, in races with a headless server and two clients.
-- `python3 game/clockwork_dash/take_grid_figures.py [scene ...]` takes the rest. It runs a
-  headless server and up to four clients, tiled on the screen at the same size. When a
-  chosen line appears in a client's `--event-log` output, it captures the whole screen with
-  macOS `screencapture`, cuts each game window out along its own outline and deletes the
-  full-screen capture, so nothing else on the desktop is kept. It also stamps every line
-  that every process prints with one shared clock and writes a merged log per scene. It
-  needs macOS, Pillow and the Screen Recording permission for the app that runs it. Do not
-  type while it runs, because the focused game window would get the keys.
-
-Some captures are bursts (`_0`, `_1`, ...), because a downed runner blinks. The write-up
-uses the frame in which every window shows it.
-
-| Write-up | File |
-| --- | --- |
-| Figure 1 | `start_dash_start_grid.png` |
-| Figure 2 | `fig02_dash_chord.png` |
-| Figure 3 | `start_dash_dash_1_grid.png` |
-| Figure 4 | `fig03_collision_bump.png` |
-| Figure 5 | `fig04_death.png` |
-| Figure 6 | `saw_death_3_grid.png` |
-| Figure 7 | `fig05_killcam.png` |
-| Figure 8 | `saw_killcam_8_grid.png` |
-| Figure 9 | `saw_spawn_0_grid.png` |
-| Figure 10 | `fig07_replay_half_speed.png` |
-| Figure 11 | `replay_recoff_P1.png`, `replay_play_P1.png`, `replay_paused_P1.png`, `replay_fast_P1.png` |
-| Figure 12 | `restart_restart_0_grid.png` |
-| Figure 13 | `cogs_cogdrop_grid.png` |
-| Figure 14 | `cogs_cogtaken_0_grid.png` |
-| Figure 15 | `fig11_cog_taken.png` |
-| Figure 16 | `rust_age_0_P1.png`, `rust_age_1_P1.png`, `rust_age_2_P1.png`, `rust_rusted_P1.png` |
-| Listings 1-5 | Lines from `start_dash.log`, `saw.log`, `restart.log`, `replay.log`, `cogs.log` and `rust.log` |
-| Listing 6 | `tests_gameplay.txt` and `tests_network.txt`, the output of the two test programs |
+- `sh game/clockwork_dash/take_screenshots.sh` takes the single-window figures.
+- `python3 game/clockwork_dash/take_grid_figures.py [scene ...]` takes the four-window ones
+  and writes a merged event log for each scene. It needs macOS, Pillow and the Screen
+  Recording permission. Do not type while it runs, because the focused game window would
+  get the keys.
 
 ## Tests
 
@@ -182,6 +153,8 @@ a skip, rather than a pass, when the environment prohibits them.
 
 ## Files
 
+The game is in `game/clockwork_dash/` and the team engine is in `engine/`.
+
 | File | Contents |
 | --- | --- |
 | `main.cpp` | Modes, the frame loop, flags |
@@ -190,5 +163,5 @@ a skip, rather than a pass, when the environment prohibits them.
 | `RaceReplay.hpp/.cpp` | Recording, the kill cam, the replay keys |
 | `FallenCogs.hpp/.cpp` | Fallen cogs: dropped by deaths, rusted by a delayed event, taken by touch |
 | `Draw.cpp` | All drawing, including the replay overlay |
-| `Bench.cpp`, `bench_experiments.py` | Milestone 3 performance experiments |
+| `take_screenshots.sh`, `take_grid_figures.py` | Retake the report's figures |
 | `NETWORK_EVENTS.md` | The networked event protocol |

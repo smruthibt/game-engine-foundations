@@ -8,6 +8,7 @@ constexpr float LEVEL_WIDTH = 6400.0f;
 constexpr float LEVEL_HEIGHT = 900.0f;
 constexpr float FLOOR_Y = 740.0f;
 constexpr int CHECKPOINTS = 3;
+constexpr float CHECKPOINT_X[CHECKPOINTS] = {2020, 3860, 5540}; // left edges, in order
 constexpr int DEFAULT_PORT = 8650;
 constexpr uint32_t RESTART = 1u << 8;
 constexpr uint32_t DASH = 1u << 9;          // held while the "dash" input chord is (GameEvents.hpp)
@@ -125,16 +126,14 @@ struct Dash : engine::Component {
 
 void RegisterComponents();
 void BuildCourse(engine::World &world);
-// Benchmark scaling: adds `moving` moving platforms and `statics` ledges, built exactly
-// like the course's own, at the same generated positions every run.
-void AddBenchObjects(engine::World &world, int moving, int statics);
 engine::GameObject &AddPlayer(engine::World &world, int owner);
 engine::GameObject *Player(engine::World &world, int owner);
+// Racing: past the countdown, not finished, and not down between a death and its spawn.
+bool Running(const engine::GameObject &runner);
 void Restart(engine::World &world, engine::GameObject &player);
 void UpdateHazards(engine::World &world, double seconds);
 bool HitsHazard(const engine::Transform &player, const engine::Transform &area, const Hazard &hazard);
 void GiveBoost(engine::GameObject &player, float remaining = BOOST_SECONDS);
-void RemoveBoost(engine::GameObject &player);
 
 // What a meeting, a death and a spawn do to a runner. ResolveCourse applies them at once
 // when it has no RaceEvents; with one, the event handlers apply them (GameEvents.cpp).
@@ -145,7 +144,7 @@ void Revive(engine::GameObject &runner);   // a spawn: moving again, briefly pro
 
 // `race`, when given, turns the course's collisions, deaths and spawns into events
 // (the game always passes one). Without it the course resolves at once, as in
-// Milestone 3: the benchmarks and the gameplay tests of the course's rules run that way.
+// Milestone 3: the gameplay tests of the course's rules run that way.
 void ResolveCourse(engine::World &world, const engine::ObjectFilter &authority = {},
                    RaceEvents *race = nullptr);
 void Step(engine::World &world, float dt, double &seconds,
@@ -164,7 +163,6 @@ void Draw(engine::World &world, SDL_Renderer *renderer, const engine::Camera &ca
 // What the replay overlay shows (RaceReplay::View(), RaceReplay.hpp).
 struct ReplayView {
     bool recording = false;
-    float held = 0;         // seconds on tape
     bool playing = false;
     bool killCam = false;   // started by the local runner's death, not by a key
     bool paused = false;

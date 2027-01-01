@@ -27,14 +27,13 @@ Clockwork Dash uses a server-centric event model in `server` / `client` mode.
   `RaceReplay` waits instead for a `race_notice` of kind `death` that is `remote` and
   came from the server (`source == SOURCE_LOCAL`), and then schedules `replay_play`
   locally. The race is not paused for a client, and recording goes on during playback.
-  `screenshots/fig05_killcam.png` and `fig09_network_event_log.txt` show one run.
 - Fallen cogs (`FallenCogs.hpp`) are the server's too. A death drops a networked `cog`
   object, which reaches clients in the world snapshots. The server's `cog_drop`,
   `cog_taken` and `cog_rust` events become `race_notice`s of those kinds, naming the
   cog, the runner (`other`), who dropped it (`from`) and who took it (`by`). A client's
   `cog_taken` notice shows a banner. Clients never create, take or rust a cog.
 
-Build from the repository root:
+Build from the `milestone-4` folder:
 
 ```sh
 cmake -S . -B build -DBUILD_TESTING=ON

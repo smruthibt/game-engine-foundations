@@ -1,4 +1,3 @@
-#include "Bench.hpp"
 #include "FallenCogs.hpp"
 #include "Game.hpp"
 #include "GameEvents.hpp"
@@ -59,9 +58,6 @@ void Usage() {
               "  clockwork_dash [practice]       play a solo practice run\n"
               "  clockwork_dash server           host the shared race (headless)\n"
               "  clockwork_dash client           join a race (use --host for another computer)\n"
-              "  clockwork_dash bench-server     timed, uncapped race server (Part 1C benchmark)\n"
-              "  clockwork_dash bench-client     scripted runner with no window, for bench-server\n"
-              "  --clients C --moving M --static S --iterations N --warmup W   benchmark settings\n"
               "  --host HOST                     server hostname or IPv4 address (client mode)\n"
               "  --port-base N                   default 8650\n"
               "  --encoding text|binary          default binary\n"
@@ -164,7 +160,7 @@ int Play(int argc,char **argv,int port,const NetOptions &options,bool practice) 
     float cogNewsLeft=0;
     eventManager.Register(std::vector<EventType>{clockwork::COG_TAKEN,clockwork::RACE_NOTICE},[&](const Event &e) {
         const bool taken=e.Is(clockwork::COG_TAKEN)?!e.remote
-                                                   :e.remote&&e.source==SOURCE_LOCAL&&e.GetText("kind")==clockwork::COG_TAKEN;
+                                                   :clockwork::FromServer(e)&&e.GetText("kind")==clockwork::COG_TAKEN;
         if(taken) { cogNews=clockwork::CogNews(e,owner); cogNewsLeft=2.5f; }
     });
     if(!practice) {
@@ -174,7 +170,7 @@ int Play(int argc,char **argv,int port,const NetOptions &options,bool practice) 
                 eventManager.Raise(Event(clockwork::RESTART_REQUEST).Object("object",e.GetObject("object")));
         });
         eventManager.Register(clockwork::RACE_NOTICE,[&](const Event &e) {
-            if(!e.remote||e.source!=SOURCE_LOCAL) return; // server-issued result only
+            if(!clockwork::FromServer(e)) return;
             const auto *me=clockwork::Player(world,owner);
             if(me&&e.GetObject("object")==me->Id()&&e.GetText("kind")=="death") respawnFlash=1;
         });
@@ -264,8 +260,7 @@ int main(int argc,char **argv) {
     setvbuf(stdout,nullptr,_IOLBF,0);
     if(Flag(argc,argv,"--help")) { Usage(); return 0; }
     const std::string mode=argc>1?argv[1]:"practice";
-    const bool bench=mode=="bench-server"||mode=="bench-client";
-    if(mode!="practice"&&mode!="server"&&mode!="client"&&!bench) { Usage(); return 2; }
+    if(mode!="practice"&&mode!="server"&&mode!="client") { Usage(); return 2; }
     clockwork::RegisterComponents();
     NetOptions options=clockwork::NetworkOptions();
     std::string error;
@@ -275,14 +270,5 @@ int main(int argc,char **argv) {
     }
     const int port=Number(argc,argv,"--port-base",clockwork::DEFAULT_PORT);
     if(port<1024||port>64000) { std::fprintf(stderr,"Choose a port base between 1024 and 64000.\n"); return 2; }
-    if(bench) {
-        clockwork::BenchSettings settings; settings.port=port;
-        settings.clients=Number(argc,argv,"--clients",settings.clients);
-        settings.moving=Number(argc,argv,"--moving",settings.moving);
-        settings.statics=Number(argc,argv,"--static",settings.statics);
-        settings.iterations=Number(argc,argv,"--iterations",static_cast<int>(settings.iterations));
-        settings.warmup=Number(argc,argv,"--warmup",static_cast<int>(settings.warmup));
-        return mode=="bench-server"?clockwork::BenchServer(settings,options):clockwork::BenchClient(settings,options);
-    }
     return mode=="server"?ServerMain(port,options,Number(argc,argv,"--seconds",0),Flag(argc,argv,"--event-log")):Play(argc,argv,port,options,mode=="practice");
 }

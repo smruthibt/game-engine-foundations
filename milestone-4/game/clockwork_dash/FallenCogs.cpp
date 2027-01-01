@@ -6,14 +6,6 @@
 namespace clockwork {
 using namespace engine;
 
-namespace {
-// Racing: past the countdown, not finished, and not down between a death and its spawn.
-bool Racing(const GameObject &o) {
-    const auto *r = o.Get<Racer>();
-    return r && r->countdown <= 0 && !r->finished && !r->down;
-}
-} // namespace
-
 FallenCogs::FallenCogs(EventManager &m, World &w, ObjectFilter filter, double rust)
     : manager(m), world(w), owns(std::move(filter)), rustSeconds(rust) {
     handlers.push_back(manager.Register(events::DEATH, [this](const Event &e) {
@@ -56,7 +48,7 @@ void FallenCogs::Update() {
     world.Each<Transform, Cog>([&](GameObject &cog, Transform &area, Cog &) {
         ObjectId taker = NO_OBJECT;
         world.Each<Racer, Transform>([&](GameObject &runner, Racer &, Transform &body) {
-            if (taker == NO_OBJECT && Racing(runner) && (!owns || owns(runner)) && body.Overlaps(area)) taker = runner.Id();
+            if (taker == NO_OBJECT && Running(runner) && (!owns || owns(runner)) && body.Overlaps(area)) taker = runner.Id();
         });
         if (taker != NO_OBJECT) grabs.emplace_back(cog.Id(), taker);
     });

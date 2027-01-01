@@ -27,7 +27,7 @@ RaceReplay::RaceReplay(EventManager &m, Timeline &game, bool freeze, std::functi
         // Practice simulates its own runner and raises its death here; a client hears
         // of it from the server.
         const bool death = e.Is(events::DEATH) ? !e.remote
-                                               : e.remote && e.source == SOURCE_LOCAL && e.GetText("kind") == "death";
+                                               : FromServer(e) && e.GetText("kind") == "death";
         if (death && localRunner && e.GetObject("object") == localRunner()) OnDeath();
     }));
     // ReplayPlayer registered for replay_play first, so playback has started (or found
@@ -56,7 +56,6 @@ void RaceReplay::Update(const World &live) {
 ReplayView RaceReplay::View() const {
     ReplayView v;
     v.recording = recorder.Recording();
-    v.held = static_cast<float>(recorder.Seconds());
     v.playing = player.Playing();
     if (!v.playing) return v;
     v.killCam = killCam;

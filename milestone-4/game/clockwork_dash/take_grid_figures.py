@@ -18,7 +18,7 @@ picture with more than one window always has windows of the same size.
 Needs: macOS, the Screen Recording permission for the app that runs this script, and
 Pillow. Do not type while it runs, because the focused game window would get the keys.
 
-Run from the repository root after building:
+Run from the milestone-4 folder after building:
     python3 game/clockwork_dash/take_grid_figures.py            # every scene
     python3 game/clockwork_dash/take_grid_figures.py saw cogs   # some of them
 """
@@ -298,7 +298,7 @@ SCENES = {'start_dash': scene_start_dash, 'saw': scene_saw, 'cogs': scene_cogs,
 
 def main(names):
     if not GAME.exists():
-        sys.exit(f'{GAME} is missing. Build first, from the repository root.')
+        sys.exit(f'{GAME} is missing. Build first, from the milestone-4 folder.')
     OUT.mkdir(parents=True, exist_ok=True)
     for name in names or SCENES:
         print(f'scene {name}', flush=True)
