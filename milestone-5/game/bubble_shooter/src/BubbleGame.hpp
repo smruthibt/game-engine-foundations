@@ -97,7 +97,6 @@ struct ShotReport {
     int basePoints = 0;
     int multiplier = 0;
     int points = 0;     // basePoints * multiplier
-    int comboAfter = 0;
     int Removed() const { return popped + blasted + shattered + dropped; }
 };
 
@@ -105,7 +104,7 @@ struct ShotReport {
 // at least one bubble - popped, blasted, broken or dropped - extends the combo
 // by one; any other resolved shot resets it to 0. The shot's points are its
 // base points times min(combo, COMBO_MULTIPLIER_CAP), using the combo after
-// this shot. Fills basePoints, multiplier, points and comboAfter.
+// this shot. Fills basePoints, multiplier and points.
 void ScoreShot(ShotReport &report, int &combo);
 
 // A short floating message: "+60 x2", "CRACK", "MISS".
@@ -188,8 +187,6 @@ public:
     const engine::World &BoardWorld() const { return world; }
     engine::World &FxWorld() { return fx; }
     const engine::World &FxWorld() const { return fx; }
-    engine::EventManager &Events() { return events; }
-    engine::ObjectId LauncherId() const { return launcherId; }
     engine::ObjectId ProjectileId() const { return projectileId; }
     uint32_t HeldButtons() const;
     size_t ChordCancelledPresses() const { return chords.Cancelled(); }
@@ -232,6 +229,10 @@ private:
 
     // Effects: optional, from the hard-limited effects pool.
     engine::GameObject *SpawnFx(engine::Vec2 center, float size, const char *sprite, SDL_Color color, int layer);
+    // One flying shard; false when the effects pool is full. Its speed is
+    // `minSpeed` plus up to `speedSpread`, in a random direction, kicked up by `lift`.
+    bool ShardFx(engine::Vec2 center, SDL_Color color, float size, float life, float minSpeed, uint32_t speedSpread,
+                 float lift);
     void PopFx(engine::Vec2 center, SDL_Color color);
     void BlastFx(engine::Vec2 center);
     void ShatterFx(engine::Vec2 center);

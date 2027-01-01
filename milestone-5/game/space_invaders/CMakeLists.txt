@@ -1,7 +1,7 @@
 # INVADERS - the CSC 581 Space Invaders assignment (Milestone 5), a
 # standalone project on the Team 16 engine.
 #
-# From the submission folder, the one that holds engine/ and game/:
+# From the milestone-5 folder, the one that holds engine/ and game/:
 #     cmake -S game/space_invaders -B build/space_invaders
 #     cmake --build build/space_invaders
 #     ctest --test-dir build/space_invaders --output-on-failure
@@ -88,22 +88,14 @@ set(SI_TESTS
     si_input_test
     si_flow_test
     si_memory_test
+    si_bodyfont_test
 )
 foreach(TEST ${SI_TESTS})
     add_executable(${TEST} tests/${TEST}.cpp)
-    target_link_libraries(${TEST} PRIVATE si_logic)
+    target_link_libraries(${TEST} PRIVATE si_view)   # brings si_logic; the body font test needs the view's font
     target_include_directories(${TEST} PRIVATE tests)
     target_compile_options(${TEST} PRIVATE ${SI_WARNINGS})
     set_target_properties(${TEST} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
     add_test(NAME ${TEST} COMMAND ${TEST})
     set_tests_properties(${TEST} PROPERTIES LABELS "game" TIMEOUT 60)
 endforeach()
-# The rules card's body font lives with the presentation code (si_view); its
-# test only measures glyphs, so it still needs no window.
-add_executable(si_bodyfont_test tests/si_bodyfont_test.cpp)
-target_link_libraries(si_bodyfont_test PRIVATE si_view)
-target_include_directories(si_bodyfont_test PRIVATE tests)
-target_compile_options(si_bodyfont_test PRIVATE ${SI_WARNINGS})
-set_target_properties(si_bodyfont_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
-add_test(NAME si_bodyfont_test COMMAND si_bodyfont_test)
-set_tests_properties(si_bodyfont_test PROPERTIES LABELS "game" TIMEOUT 60)

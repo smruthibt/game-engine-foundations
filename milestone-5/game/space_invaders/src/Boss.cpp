@@ -9,26 +9,6 @@ namespace {
 constexpr float DEG = 3.14159265358979f / 180.0f;
 }
 
-const char *BossPhaseName(BossPhase p) {
-    switch (p) {
-    case BossPhase::Absent: return "absent";
-    case BossPhase::Entering: return "entering";
-    case BossPhase::Shielded: return "shielded";
-    case BossPhase::Vulnerable: return "vulnerable";
-    case BossPhase::Defeated: return "defeated";
-    }
-    return "?";
-}
-
-const char *BossAttackName(BossAttack a) {
-    switch (a) {
-    case BossAttack::None: return "none";
-    case BossAttack::Fan: return "fan volley";
-    case BossAttack::Rain: return "rain lanes";
-    }
-    return "?";
-}
-
 void BossBrain::Reset(const BossTuning &t) {
     tuning = t;
     phase = BossPhase::Absent;

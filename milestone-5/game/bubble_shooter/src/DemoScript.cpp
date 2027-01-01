@@ -33,8 +33,7 @@ const char *FixtureNames() { return "default nearwin danger specials endgame"; }
 const char *DemoScript::Names() { return "intro tour victory defeat specials endgame restarts"; }
 
 void DemoScript::Tap(double at, SDL_Scancode key, double length) {
-    steps.push_back(Step{at, Step::Down, key, {}});
-    steps.push_back(Step{at + length, Step::Up, key, {}});
+    Hold(at, at + length, key);
 }
 
 void DemoScript::Hold(double from, double to, SDL_Scancode key) {

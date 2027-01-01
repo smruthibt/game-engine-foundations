@@ -40,11 +40,11 @@ private:
     int tapFrames = 0;   // a double tap in progress: frames left of up, down, up, down
     int tapDir = 0;
     int taps = 0;
-    int steer = 0;
+    int steer = 0;       // the direction it is holding, kept until it arrives (no key jitter)
     int strafeFrames = 0;   // a strafe chord in progress: all keys up, then direction + fire together
     int strafeDir = 0;
     int strafes = 0;
-    double lastStrafe = -10.0;   // the direction it is holding, kept until it arrives (no key jitter)
+    double lastStrafe = -10.0;
     double lastFireToggle = 0.0;
     float lastBossX = 0.0f;      // to estimate the boss's speed and lead it
     double lastBossTime = -1.0;

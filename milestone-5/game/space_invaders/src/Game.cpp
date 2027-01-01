@@ -474,28 +474,33 @@ void Game::BuildFormation(const WaveSpec &spec) {
     const float left = (FIELD_LEFT + FIELD_RIGHT) * 0.5f - width * 0.5f;
     for (int r = 0; r < spec.rows; ++r) {
         const EnemyType type = spec.rowTypes[static_cast<size_t>(r)];
-        const EnemyStats st = StatsOf(type);
         for (int c = 0; c < spec.cols; ++c) {
-            GameObject *o = Spawn(Category::Invader, KIND_INVADER);
-            if (!o) continue;   // cannot happen with the planned capacities; never crash on it
-            o->Add<Transform>(left + static_cast<float>(c) * INVADER_SPACING_X,
-                              spec.top + static_cast<float>(r) * INVADER_SPACING_Y, INVADER_W, INVADER_H);
-            Renderable &rd = o->Add<Renderable>(palette::TypeColor(type), LAYER_INVADER);
-            rd.sprite = palette::TypeSprite(type);
-            rd.frames = 2;
-            rd.frameWidth = 12;
-            rd.frameHeight = 8;
-            rd.frameMs = 550;
-            Invader &inv = o->Add<Invader>();
-            inv.type = type;
-            inv.hp = inv.maxHp = st.hp;
-            inv.points = st.points;
-            inv.row = r;
-            inv.column = c;
-            ++formationTotal;
+            // Cannot fail with the planned capacities; never crash on it.
+            SpawnInvader(type, left + static_cast<float>(c) * INVADER_SPACING_X, spec.top + static_cast<float>(r) * INVADER_SPACING_Y, c, r);
         }
     }
     formationAlive = formationTotal;
+}
+
+ObjectId Game::SpawnInvader(EnemyType type, float x, float y, int column, int row) {
+    GameObject *o = Spawn(Category::Invader, KIND_INVADER);
+    if (!o) return NO_OBJECT;
+    const EnemyStats st = StatsOf(type);
+    o->Add<Transform>(x, y, INVADER_W, INVADER_H);
+    Renderable &rd = o->Add<Renderable>(palette::TypeColor(type), LAYER_INVADER);
+    rd.sprite = palette::TypeSprite(type);
+    rd.frames = 2;
+    rd.frameWidth = 12;
+    rd.frameHeight = 8;
+    rd.frameMs = 550;
+    Invader &inv = o->Add<Invader>();
+    inv.type = type;
+    inv.hp = inv.maxHp = st.hp;
+    inv.points = st.points;
+    inv.column = column;
+    inv.row = row;
+    ++formationTotal;
+    return o->Id();
 }
 
 void Game::BuildBarriers() {
@@ -1031,20 +1036,15 @@ void Game::TryFire(float dt, bool combat) {
     fireCooldown = std::max(fireCooldown, 0.0f);
 }
 
-bool Game::SpawnPlayerVolley() {
-    const Rect box = PlayerBox();
-    const Vec2 muzzle = {box.Center().x, box.Top() - cfg.shotH * 0.5f};
-    const bool spread = upgrades.SpreadActive();
-    const int n = spread ? 3 : 1;
-    if (!budget.Room(Category::PlayerShot, static_cast<size_t>(n))) {
+bool Game::SpawnVolley(Vec2 muzzle, const float *angles, int count, float width, SDL_Color color) {
+    if (!budget.Room(Category::PlayerShot, static_cast<size_t>(count))) {
         budget.NoteRefused(Category::PlayerShot);
         return false;
     }
     ObjectId made[3] = {NO_OBJECT, NO_OBJECT, NO_OBJECT};
-    for (int i = 0; i < n; ++i) {
-        const float angle = spread ? static_cast<float>(i - 1) * cfg.spreadAngleDeg * DEG : 0.0f;
-        const Vec2 velocity = {std::sin(angle) * cfg.shotSpeed, -std::cos(angle) * cfg.shotSpeed};
-        made[i] = SpawnShot(Team::Player, muzzle, velocity, {cfg.shotW, cfg.shotH}, 1, false, false);
+    for (int i = 0; i < count; ++i) {
+        const Vec2 velocity = {std::sin(angles[i]) * cfg.shotSpeed, -std::cos(angles[i]) * cfg.shotSpeed};
+        made[i] = SpawnShot(Team::Player, muzzle, velocity, {width, cfg.shotH}, 1, false, false);
         if (made[i] == NO_OBJECT) {
             // All or nothing: take back what this volley already made.
             for (int j = 0; j < i; ++j) {
@@ -1052,35 +1052,32 @@ bool Game::SpawnPlayerVolley() {
             }
             return false;
         }
+        world.Find(made[i])->Get<Renderable>()->color = color;
     }
-    stats.shotsFired += n;
+    stats.shotsFired += count;
+    return true;
+}
+
+bool Game::SpawnPlayerVolley() {
+    const Rect box = PlayerBox();
+    const Vec2 muzzle = {box.Center().x, box.Top() - cfg.shotH * 0.5f};
+    const float side = cfg.spreadAngleDeg * DEG;
+    const float spread[3] = {-side, 0.0f, side}, straight[1] = {0.0f};
+    const bool fired = upgrades.SpreadActive() ? SpawnVolley(muzzle, spread, 3, cfg.shotW, palette::PLAYER_SHOT)
+                                               : SpawnVolley(muzzle, straight, 1, cfg.shotW, palette::PLAYER_SHOT);
+    if (!fired) return false;
     SpawnEffect(muzzle, {14.0f, 14.0f}, {0.0f, 0.0f}, palette::WithAlpha(palette::PLAYER_SHOT, 200), 0.08f, 120.0f);
     return true;
 }
 
 bool Game::SpawnStrafeVolley(int direction) {
-    // Three shots fanned toward the way the turret is moving, all or nothing.
+    // Three shots fanned toward the way the turret is moving.
     const Rect box = PlayerBox();
     const float dir = direction < 0 ? -1.0f : 1.0f;
     const Vec2 muzzle = {box.Center().x + dir * 14.0f, box.Top() - cfg.shotH * 0.5f};
-    if (!budget.Room(Category::PlayerShot, 3)) {
-        budget.NoteRefused(Category::PlayerShot);
-        return false;
-    }
-    ObjectId made[3] = {NO_OBJECT, NO_OBJECT, NO_OBJECT};
-    for (int i = 0; i < 3; ++i) {
-        const float angle = dir * cfg.strafeAnglesDeg[i] * DEG;
-        const Vec2 velocity = {std::sin(angle) * cfg.shotSpeed, -std::cos(angle) * cfg.shotSpeed};
-        made[i] = SpawnShot(Team::Player, muzzle, velocity, {cfg.shotW + 2.0f, cfg.shotH}, 1, false, false);
-        if (made[i] == NO_OBJECT) {
-            for (int j = 0; j < i; ++j) {
-                if (GameObject *o = world.Find(made[j])) Kill(*o);
-            }
-            return false;
-        }
-        world.Find(made[i])->Get<Renderable>()->color = palette::STRAFE_SHOT;
-    }
-    stats.shotsFired += 3;
+    float angles[3];
+    for (int i = 0; i < 3; ++i) angles[i] = dir * cfg.strafeAnglesDeg[i] * DEG;
+    if (!SpawnVolley(muzzle, angles, 3, cfg.shotW + 2.0f, palette::STRAFE_SHOT)) return false;
     stats.strafeShots += 3;
     SpawnEffect(muzzle, {22.0f, 22.0f}, {0.0f, 0.0f}, palette::WithAlpha(palette::STRAFE_SHOT, 220), 0.12f, 200.0f);
     for (int i = 0; i < 6; ++i) {
@@ -1449,24 +1446,9 @@ ObjectId Game::DebugSpawnPickup(PickupKind kind, Vec2 center) {
 }
 
 ObjectId Game::DebugSpawnInvader(EnemyType type, float x, float y, int column, int row) {
-    GameObject *o = Spawn(Category::Invader, KIND_INVADER);
-    if (!o) return NO_OBJECT;
-    const EnemyStats st = StatsOf(type);
-    o->Add<Transform>(x, y, INVADER_W, INVADER_H);
-    Renderable &rd = o->Add<Renderable>(palette::TypeColor(type), LAYER_INVADER);
-    rd.sprite = palette::TypeSprite(type);
-    rd.frames = 2;
-    rd.frameWidth = 12;
-    rd.frameHeight = 8;
-    Invader &inv = o->Add<Invader>();
-    inv.type = type;
-    inv.hp = inv.maxHp = st.hp;
-    inv.points = st.points;
-    inv.column = column;
-    inv.row = row;
-    ++formationTotal;
-    ++formationAlive;
-    return o->Id();
+    const ObjectId id = SpawnInvader(type, x, y, column, row);
+    if (id != NO_OBJECT) ++formationAlive;
+    return id;
 }
 
 void Game::DebugKillAllInvaders(bool award) {

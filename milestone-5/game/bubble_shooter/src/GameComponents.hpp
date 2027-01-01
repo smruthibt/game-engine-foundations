@@ -61,7 +61,6 @@ struct Projectile : engine::Component {
     engine::Vec2 center;
     engine::Vec2 direction;   // unit length
     float speed = 0.0f;
-    int bounces = 0;
     float traveled = 0.0f;
 
     Projectile() = default;

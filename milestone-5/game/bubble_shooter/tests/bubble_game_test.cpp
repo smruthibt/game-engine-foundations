@@ -11,7 +11,6 @@
 #include "TestSupport.hpp"
 
 #include <algorithm>
-#include <map>
 #include <random>
 
 using namespace bubble;
@@ -144,11 +143,9 @@ int main() {
         h.Up(SDL_SCANCODE_LEFT);
         h.Step();
         Check(h.game.DescentRemaining() == descent && h.game.Aim() == 0.0f, "nothing runs while it shows: no descent, no aiming");
-        h.Down(SDL_SCANCODE_LEFT);
-        h.Down(SDL_SCANCODE_RIGHT);
+        h.DownBoth();
         h.Step();
-        h.Up(SDL_SCANCODE_LEFT);
-        h.Up(SDL_SCANCODE_RIGHT);
+        h.UpBoth();
         h.Step();
         h.Tap(SDL_SCANCODE_P);
         h.Tap(SDL_SCANCODE_R);
@@ -359,24 +356,19 @@ int main() {
         Check(h.game.PrecisionActivations() == 1 && h.game.PrecisionRejections() == 0 && h.game.Aim() == 0.0f,
               "held for two seconds: once per chord, not repeatedly; both held do not turn");
         const float remaining = h.game.PrecisionRemaining();
-        h.Up(SDL_SCANCODE_LEFT);
-        h.Up(SDL_SCANCODE_RIGHT);
+        h.UpBoth();
         h.Step();
-        h.Down(SDL_SCANCODE_LEFT);
-        h.Down(SDL_SCANCODE_RIGHT);
+        h.DownBoth();
         h.Step();
         Check(h.game.PrecisionRejections() == 1 && h.game.PrecisionActivations() == 1 && h.game.PrecisionRemaining() < remaining,
               "a second chord while active is rejected: the duration is not restarted");
-        h.Up(SDL_SCANCODE_LEFT);
-        h.Up(SDL_SCANCODE_RIGHT);
+        h.UpBoth();
         h.Run(PRECISION_DURATION);
         Check(h.game.Precision() == PrecisionState::Cooldown, "after its duration it recharges");
         const float cooldown = h.game.PrecisionCooldown();
-        h.Down(SDL_SCANCODE_LEFT);
-        h.Down(SDL_SCANCODE_RIGHT);
+        h.DownBoth();
         h.Step();
-        h.Up(SDL_SCANCODE_LEFT);
-        h.Up(SDL_SCANCODE_RIGHT);
+        h.UpBoth();
         h.Step();
         Check(h.game.PrecisionRejections() == 2 && h.game.Precision() == PrecisionState::Cooldown && h.game.PrecisionCooldown() < cooldown,
               "a chord while recharging is rejected and changes nothing");
@@ -386,8 +378,7 @@ int main() {
         h.Down(SDL_SCANCODE_LEFT);
         h.Step();
         Check(h.game.Precision() == PrecisionState::Active && h.game.PrecisionActivations() == 2, "and the next chord (either order) activates");
-        h.Up(SDL_SCANCODE_LEFT);
-        h.Up(SDL_SCANCODE_RIGHT);
+        h.UpBoth();
         h.Step();
 
         Harness slow;
@@ -400,11 +391,9 @@ int main() {
         Check(slow.game.ShotsFired() == 0, "the aim keys' own presses do nothing but aim");
 
         Harness fx;
-        fx.Down(SDL_SCANCODE_LEFT);
-        fx.Down(SDL_SCANCODE_RIGHT);
+        fx.DownBoth();
         fx.Step();
-        fx.Up(SDL_SCANCODE_LEFT);
-        fx.Up(SDL_SCANCODE_RIGHT);
+        fx.UpBoth();
         fx.Step();
         const float d0 = fx.game.DescentRemaining();
         fx.Run(1.0f);
@@ -453,8 +442,7 @@ int main() {
 
         Harness paused;
         paused.Tap(SDL_SCANCODE_P);
-        paused.Down(SDL_SCANCODE_LEFT);
-        paused.Down(SDL_SCANCODE_RIGHT);
+        paused.DownBoth();
         paused.Step();
         Check(paused.game.Precision() == PrecisionState::Ready && paused.game.PrecisionRejections() == 1, "a chord while paused is rejected");
     }
@@ -465,11 +453,9 @@ int main() {
         const ShotType first = h.game.Current(), second = h.game.Next();
         h.FireAt(-30.0f);
         h.FireAt(25.0f);
-        h.Down(SDL_SCANCODE_LEFT);
-        h.Down(SDL_SCANCODE_RIGHT);
+        h.DownBoth();
         h.Step();
-        h.Up(SDL_SCANCODE_LEFT);
-        h.Up(SDL_SCANCODE_RIGHT);
+        h.UpBoth();
         h.Run(3.0f);
         h.game.SetAim(40.0f * test::DEG);
         h.game.Fire();
@@ -500,18 +486,15 @@ int main() {
         s.Step();
         Check(s.game.Restarts() == 1 && s.game.Precision() == PrecisionState::Ready && s.game.PrecisionRejections() == 1,
               "a chord straddling a restart is rejected (keys held through it are locked out)");
-        s.Up(SDL_SCANCODE_LEFT);
-        s.Up(SDL_SCANCODE_RIGHT);
+        s.UpBoth();
         s.Step();
         Check(!s.game.ChordLockedOut(), "releasing both aim keys lifts the lockout");
-        s.Down(SDL_SCANCODE_LEFT);
-        s.Down(SDL_SCANCODE_RIGHT);
+        s.DownBoth();
         s.Step();
         Check(s.game.Precision() == PrecisionState::Active, "and a fresh chord works");
 
         Harness same;
-        same.Down(SDL_SCANCODE_LEFT);
-        same.Down(SDL_SCANCODE_RIGHT);
+        same.DownBoth();
         same.Down(SDL_SCANCODE_R);
         same.Down(SDL_SCANCODE_SPACE);
         same.Step();

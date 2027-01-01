@@ -30,7 +30,6 @@ public:
     Board(engine::World &world, HexGrid grid = HexGrid());
 
     const HexGrid &Grid() const { return grid; }
-    engine::World &GetWorld() { return world; }
 
     engine::ObjectId IdAt(Cell c) const;
     bool Occupied(Cell c) const { return IdAt(c) != engine::NO_OBJECT; }

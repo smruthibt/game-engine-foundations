@@ -4,7 +4,7 @@
 // check prints PASS or FAIL, and the program ends with ALL PASS or FAILED.
 //
 // Time is deterministic: a Timeline anchored to a counter the test advances
-// (as engine/tests/input_test.cpp does), counting microseconds, so the
+// (as the engine's own tests do), counting microseconds, so the
 // EventManager stamps, chord windows and pause behave exactly as on the
 // engine's real-time game timeline, but repeatably.
 
@@ -13,10 +13,8 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
-#include <functional>
 #include <set>
 #include <string>
-#include <vector>
 
 namespace test {
 
@@ -67,6 +65,9 @@ struct Harness {
     }
     void Down(SDL_Scancode k) { keys.insert(k); }
     void Up(SDL_Scancode k) { keys.erase(k); }
+    // LEFT and RIGHT together: the precision chord.
+    void DownBoth() { Down(SDL_SCANCODE_LEFT); Down(SDL_SCANCODE_RIGHT); }
+    void UpBoth() { Up(SDL_SCANCODE_LEFT); Up(SDL_SCANCODE_RIGHT); }
     // Down for a few frames, then up: one press.
     void Tap(SDL_Scancode k, int frames = 3) {
         Down(k);

@@ -15,7 +15,6 @@ namespace si {
 // touching the weapon's state.
 enum class Category : uint8_t { Player, Invader, Boss, Barrier, PlayerShot, EnemyShot, Pickup, Effect, Count };
 constexpr size_t CATEGORY_COUNT = static_cast<size_t>(Category::Count);
-const char *CategoryName(Category c);
 
 struct Capacities {
     std::array<size_t, CATEGORY_COUNT> share{};
@@ -47,16 +46,13 @@ public:
     size_t Live(Category c) const { return live[Index(c)]; }
     size_t Pending(Category c) const { return pending[Index(c)]; }
     size_t Held(Category c) const { return live[Index(c)] + pending[Index(c)]; }
-    size_t Peak(Category c) const { return peak[Index(c)]; }
     size_t Refused(Category c) const { return refused[Index(c)]; }
-    size_t Capacity(Category c) const { return caps[c]; }
     size_t TotalHeld() const;
-    const Capacities &Caps() const { return caps; }
 
 private:
     static size_t Index(Category c) { return static_cast<size_t>(c); }
     Capacities caps;
-    std::array<size_t, CATEGORY_COUNT> live{}, pending{}, peak{}, refused{};
+    std::array<size_t, CATEGORY_COUNT> live{}, pending{}, refused{};
 };
 
 } // namespace si

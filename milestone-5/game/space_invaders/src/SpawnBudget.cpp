@@ -1,23 +1,6 @@
 #include "SpawnBudget.hpp"
 
-#include <algorithm>
-
 namespace si {
-
-const char *CategoryName(Category c) {
-    switch (c) {
-    case Category::Player: return "player";
-    case Category::Invader: return "invader";
-    case Category::Boss: return "boss";
-    case Category::Barrier: return "barrier";
-    case Category::PlayerShot: return "player shot";
-    case Category::EnemyShot: return "enemy shot";
-    case Category::Pickup: return "pickup";
-    case Category::Effect: return "effect";
-    case Category::Count: break;
-    }
-    return "?";
-}
 
 size_t Capacities::Total() const {
     size_t total = 0;
@@ -38,11 +21,7 @@ Capacities Capacities::Default() {
     return c;
 }
 
-void SpawnBudget::Acquire(Category c) {
-    const size_t i = Index(c);
-    ++live[i];
-    peak[i] = std::max(peak[i], live[i] + pending[i]);
-}
+void SpawnBudget::Acquire(Category c) { ++live[Index(c)]; }
 
 void SpawnBudget::Release(Category c) {
     const size_t i = Index(c);

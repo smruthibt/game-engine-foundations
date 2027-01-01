@@ -11,24 +11,6 @@ const char *const BARRIER_SHAPE[BARRIER_ROWS] = {
     "##......##",
 };
 
-const char *EnemyName(EnemyType type) {
-    switch (type) {
-    case EnemyType::Drone: return "Drone";
-    case EnemyType::Lancer: return "Lancer";
-    case EnemyType::Bulwark: return "Bulwark";
-    }
-    return "?";
-}
-
-const char *PickupName(PickupKind kind) {
-    switch (kind) {
-    case PickupKind::Shield: return "SHIELD";
-    case PickupKind::Rapid: return "RAPID";
-    case PickupKind::Spread: return "SPREAD";
-    }
-    return "?";
-}
-
 EnemyStats StatsOf(EnemyType type) {
     switch (type) {
     case EnemyType::Drone: return {1, 10, 1.0f, 1, false};     // standard

@@ -2,8 +2,8 @@
 
 // Drawing. Both Worlds go through the engine's systems::Render (every
 // bubble, the projectile, walls, ceiling, danger line, every effect), with a
-// Camera and the engine's Scaling factor; text and pool bars go through
-// engine::kit::Text and kit::PoolBar. What the engine has no primitive for -
+// Camera and the engine's Scaling factor; text goes through
+// engine::kit::Text. What the engine has no primitive for -
 // a rotated launcher barrel, the dotted guide, panels, overlays - is drawn
 // here with SDL through the same camera transform.
 
@@ -43,7 +43,7 @@ private:
     void LauncherAndQueue(const BubbleGame &game, const View &view);
     void BoardMarks(const BubbleGame &game, const View &view, double realSeconds);
     void Messages(const BubbleGame &game, const View &view);
-    // The minimal in-game HUD: score, combo, next drop, precision, a key hint, pools.
+    // The minimal in-game HUD: score, combo, next drop, precision, the keys, and the pools when TAB is on.
     void Hud(const BubbleGame &game, const View &view);
     // The full rules, before the first shot (Phase::Intro) and while paused.
     void RulesCard(const View &view, bool paused, double realSeconds);

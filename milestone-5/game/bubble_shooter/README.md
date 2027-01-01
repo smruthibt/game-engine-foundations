@@ -21,8 +21,7 @@ It was built and run on macOS (Apple clang 21, CMake 4.4, SDL 3.4).
 
 ### Build and run
 
-Run every command from the engine repository root, the folder that holds `CMakeLists.txt`, `include/`,
-`src/` and `game/`.
+Run every command from the `milestone-5` folder, the one that holds `engine/` and `game/`.
 
 ```sh
 # build
@@ -56,15 +55,7 @@ The full list is under [Command-line options and fixtures](#command-line-options
 | Screenshots (`kit::SaveShot`) | `build/bubble_shooter/screenshots/` |
 | The engine's own build | `build/bubble_shooter/engine/` |
 
-- **Engine import.** `game/bubble_shooter/CMakeLists.txt` imports the engine with `add_subdirectory(../.. <build>/engine)` and links `engine`. It sets the engine's `ENGINE_EXTRAS` option OFF from the outside, so `scene_demo` and `net_bench` are not built.
-- **Engine tests.** These are opt-in and build in their own folder, leaving the engine's configuration untouched:
-
-  ```
-  cmake -S game/bubble_shooter -B build/bubble_shooter/engine_tests -DBUBBLE_BUILD_ENGINE_TESTS=ON
-  cmake --build build/bubble_shooter/engine_tests --target memory_test input_test event_test object_model_test timeline_test
-  ctest --test-dir build/bubble_shooter/engine_tests -R engine_
-  ```
-
+- **Engine import.** `game/bubble_shooter/CMakeLists.txt` imports the engine with `add_subdirectory(../../engine <build>/engine)` and links `engine`. It sets the engine's `ENGINE_EXTRAS` option OFF from the outside, so only the engine library is built.
 - **Launch directory.** The game loads no files at run time: every texture is generated in memory, and all text uses the engine's pixel font (`kit::Text`, SDL's built-in debug font). It therefore runs the same from any directory. Screenshots go next to the executable's folder (`<exe>/../screenshots`).
 
 ## Controls
@@ -91,7 +82,7 @@ The same card returns whenever you pause (P), with **SPACE — RESUME**: P or SP
 - the score, plus `xN COMBO` while a combo of 2 or more is running;
 - the next-drop countdown, and the precision status (READY, ON with seconds left, or RECHARGE);
 - the current and next bubble at the launcher;
-- a two-line key hint, and a dim two-line readout of the engine pools.
+- a short list of the keys, and, when TAB turns it on, a dim two-line readout of the engine pools.
 
 Losing window focus pauses the game.
 
@@ -232,8 +223,6 @@ Everything gameplay creates comes from engine pools reserved before the first ob
   - pause, restart and stale input, the chord through the real event pipeline (once per chord, rejections, cooldown, effects and non-effects);
   - pool exhaustion (board and effects), 60 restarts with shots in flight, and 400 random shots with invariant checks after each;
   - identical results at 20, 30 and 144 fps.
-
-The engine's `memory_test`, `input_test`, `event_test`, `object_model_test` and `timeline_test` can also be built and run through this project (see [Build details](#build-details)).
 
 Each `--script` (see [Command-line options and fixtures](#command-line-options-and-fixtures)) plays the real window with scripted keys. The keys go through the same input, chord and press events as real keys. The screenshots below come from these runs.
 

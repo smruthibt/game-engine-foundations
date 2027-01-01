@@ -75,7 +75,6 @@ int main(int argc, char **argv) {
     engine.SetTargetFrameRate(kit::ArgInt(argc, argv, "--fps", 120));
     if (speed != 1.0) engine.GetGameTime().SetScale(speed);   // demo fast-forward, 0.5x-2.0x (Timeline clamps)
 
-    int exitCode = 0;
     {
         // Everything that owns SDL textures or game objects lives in this
         // scope, so it is destroyed before Engine::Shutdown() destroys the
@@ -143,5 +142,5 @@ int main(int argc, char **argv) {
         }
     }
     engine.Shutdown();
-    return exitCode;
+    return 0;
 }

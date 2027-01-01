@@ -10,8 +10,8 @@
 #include "Board.hpp"
 #include "ShotPhysics.hpp"
 
-#include <algorithm>
-#include <map>
+#include <set>
+#include <vector>
 
 using namespace bubble;
 using test::Check;

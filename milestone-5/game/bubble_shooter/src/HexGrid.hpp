@@ -38,7 +38,6 @@ public:
     explicit HexGrid(int rows = GRID_ROWS, int cols = GRID_COLS) : rows(rows), cols(cols) {}
 
     int Rows() const { return rows; }
-    int Cols() const { return cols; }
     int ColsInRow(int row) const { return (row % 2 == 0) ? cols : cols - 1; }
     bool InBounds(Cell c) const { return c.row >= 0 && c.row < rows && c.col >= 0 && c.col < ColsInRow(c.row); }
 
@@ -51,7 +50,6 @@ public:
     std::array<Cell, 6> NeighborCandidates(Cell c) const;
     // Only the in-bounds ones; returns how many were written.
     int Neighbors(Cell c, Cell out[6]) const;
-    bool AreNeighbors(Cell a, Cell b) const;
 
     engine::Vec2 Center(Cell c, const Layout &layout) const;
     // The in-bounds cell whose centre is closest to `p` (ties: lower row, then col).

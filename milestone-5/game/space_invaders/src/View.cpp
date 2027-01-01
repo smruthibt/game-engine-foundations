@@ -59,7 +59,6 @@ constexpr float RIGHT_X = 980.0f;   // right panel: controls and special moves
 constexpr float PAD = 35.0f;
 constexpr float KEY_H = 34.0f;      // a key cap's height
 
-
 } // namespace
 
 View::View() {

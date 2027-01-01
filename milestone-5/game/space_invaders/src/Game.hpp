@@ -182,6 +182,7 @@ private:
     void DestroyEverything();
     void BuildWave(int index);
     void BuildFormation(const WaveSpec &spec);
+    engine::ObjectId SpawnInvader(EnemyType type, float x, float y, int column, int row);
     void BuildBarriers();
     void BuildBoss();
     void SpawnPlayer();
@@ -220,6 +221,9 @@ private:
     void Kill(engine::GameObject &object);
     engine::ObjectId SpawnShot(Team team, Vec2 center, Vec2 velocity, Vec2 size, int damage, bool formation,
                                bool orb);
+    // Fires `count` (at most 3) player shots at `angles` (radians from straight
+    // up), all or none: false, with nothing made, when they do not all fit.
+    bool SpawnVolley(Vec2 muzzle, const float *angles, int count, float width, SDL_Color color);
     bool SpawnPlayerVolley();
     bool SpawnStrafeVolley(int direction);
     void SpawnPickup(PickupKind kind, Vec2 center);

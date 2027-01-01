@@ -55,9 +55,6 @@ enum class EnemyType : uint8_t { Drone, Lancer, Bulwark };
 enum class Team : uint8_t { Player, Enemy };
 enum class PickupKind : uint8_t { Shield, Rapid, Spread };
 
-const char *EnemyName(EnemyType type);
-const char *PickupName(PickupKind kind);
-
 // An axis-aligned box in world units (the same box a Transform holds).
 struct Rect {
     float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;

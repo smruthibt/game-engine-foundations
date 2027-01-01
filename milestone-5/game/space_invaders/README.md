@@ -26,8 +26,8 @@ It has only been built on macOS (Apple clang 21, CMake 4.4).
 
 ### Build and run
 
-Run every command from the engine repository root, the folder that holds
-`CMakeLists.txt`, `include/`, `src/` and `game/`.
+Run every command from the `milestone-5` folder, the one that holds `engine/` and
+`game/`.
 
 ```sh
 # build
@@ -67,17 +67,6 @@ Options go after the run command, for example
 | `--speed S` | game-time scale 0.5–2.0 (engine `Timeline::SetScale`) |
 | `--quit-after S` | stop after S real seconds |
 | `--stats` | start with the HUD's pool readout on (TAB toggles it) |
-
-### Engine tests
-
-To also build the engine's own headless tests and run them through CTest
-(their sources and the engine's CMakeLists are not touched):
-
-```sh
-cmake -S game/space_invaders -B build/space_invaders/with_engine_tests -DSI_ENGINE_TESTS=ON
-cmake --build build/space_invaders/with_engine_tests
-ctest --test-dir build/space_invaders/with_engine_tests -L engine --output-on-failure
-```
 
 ## Controls
 
@@ -514,11 +503,6 @@ scenarios, and tests observable behaviour (positions, counts, scores, states).
 | `si_flow_test` | 60 | wave layouts (≥3 rows, 3 enemy types); intro, march and one descent; speed-up; two shots on one drone in one frame (one death, +10, one drop); a 3-hit Bulwark dies once; first impact only; barrier absorbs first and its gap lets the 9th shot through; no tunnelling at 6000 px/s and dt 0.05; enemy shots spare invaders; pickups once / missed cleanup; a burst costs one life; a respawn held through a pause; engine death count matches; shield charge; both defeats; wave transitions and scoring by type; boss deflect → exposed → +1000 once → victory; full restart from a paused mid-game state; determinism |
 | `si_bodyfont_test` | 20 | the rules card's body font: a well-formed glyph table covering printable ASCII and the card's symbols (arrows, middle dot, em dash); proportional widths and descenders; UTF-8 decoding, including a cut-off sequence; measured width equals drawn width, span by span; the card's longest line fits its panel |
 | `si_memory_test` | 30 | pools reserved first; every object in a pool slot, no heap components; budget equals pool; effects cannot starve shots; refused volleys consume nothing and are never partial; a full World pool is handled; deferred slot freed at `Flush` and reused under a new id; six full games with restarts: identical in-use count, peak within the pool, no heap |
-
-The engine's own headless tests (`memory_test`, `input_test`, `event_test`,
-`object_model_test`, `timeline_test`, `systems_test` and `collision_test`)
-also run through CTest when the project is configured with
-`-DSI_ENGINE_TESTS=ON` (see [Engine tests](#engine-tests)).
 
 ## Screenshots
 

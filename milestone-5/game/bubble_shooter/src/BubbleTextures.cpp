@@ -1,5 +1,7 @@
 #include "BubbleTextures.hpp"
 
+#include "BubbleGame.hpp"   // each colour and its sprite name
+
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -161,18 +163,15 @@ int MakeTextures(SDL_Renderer *renderer, engine::TextureCache &cache) {
         ++made;
     };
 
-    struct Ordinary { const char *name; RGBA base; RGBA symbol; };
-    const Ordinary ordinary[] = {
-        {"bubble_red", From(232, 72, 85), From(255, 245, 245, 0.92f)},
-        {"bubble_green", From(72, 196, 112), From(245, 255, 245, 0.92f)},
-        {"bubble_blue", From(70, 138, 240), From(245, 248, 255, 0.92f)},
-        {"bubble_yellow", From(246, 200, 64), From(70, 50, 10, 0.88f)},
-    };
-    for (int i = 0; i < 4; ++i) {
-        const Ordinary o = ordinary[i];
-        put(o.name, Paint(renderer, [o, i](float u, float v) {
-            RGBA c = Sphere(u, v, o.base, Scaled(o.base, 0.42f));
-            if (c.a > 0.0f && u * u + v * v < 0.8f && InSymbol(i, u, v)) c = Mix(c, o.symbol);
+    // The four colours, each with the tint of its symbol.
+    const RGBA symbols[COLOR_COUNT] = {From(255, 245, 245, 0.92f), From(245, 255, 245, 0.92f), From(245, 248, 255, 0.92f),
+                                       From(70, 50, 10, 0.88f)};
+    for (int i = 0; i < COLOR_COUNT; ++i) {
+        const SDL_Color color = BubbleGame::ColorOf(i);
+        const RGBA base = From(color.r, color.g, color.b), symbol = symbols[i];
+        put(BubbleGame::SpriteFor(ShotType::Color(i)), Paint(renderer, [base, symbol, i](float u, float v) {
+            RGBA c = Sphere(u, v, base, Scaled(base, 0.42f));
+            if (c.a > 0.0f && u * u + v * v < 0.8f && InSymbol(i, u, v)) c = Mix(c, symbol);
             return c;
         }));
     }

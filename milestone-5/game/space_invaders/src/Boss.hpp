@@ -70,9 +70,6 @@ enum class BossAttack : uint8_t { None, Fan, Rain };
 enum class AttackStage : uint8_t { None, Telegraph, Firing, Recover };
 enum class BossHit : uint8_t { Ignored, Deflected, Damaged, Killed };
 
-const char *BossPhaseName(BossPhase p);
-const char *BossAttackName(BossAttack a);
-
 struct BossShot {
     Vec2 origin;
     Vec2 velocity;
@@ -111,7 +108,6 @@ public:
     BossAttack Attack() const { return attack; }
     AttackStage Stage() const { return stage; }
     float PhaseTime() const { return phaseTime; }
-    float StageTime() const { return stageTime; }
     float TelegraphTime() const;
     float StageProgress() const;   // 0..1 through the telegraph
     int Hp() const { return hp; }

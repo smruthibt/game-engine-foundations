@@ -1,6 +1,6 @@
 # Bubble Shooter - a standalone game project on the Team 16 engine.
 #
-# From the submission folder, the one that holds engine/ and game/:
+# From the milestone-5 folder, the one that holds engine/ and game/:
 #     cmake -S game/bubble_shooter -B build/bubble_shooter
 #     cmake --build build/bubble_shooter
 #     ./build/bubble_shooter/bin/bubble_shooter

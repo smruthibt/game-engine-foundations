@@ -51,13 +51,6 @@ int HexGrid::Neighbors(Cell c, Cell out[6]) const {
     return n;
 }
 
-bool HexGrid::AreNeighbors(Cell a, Cell b) const {
-    for (const Cell &candidate : NeighborCandidates(a)) {
-        if (candidate == b) return InBounds(a) && InBounds(b);
-    }
-    return false;
-}
-
 engine::Vec2 HexGrid::Center(Cell c, const Layout &layout) const {
     const float shift = (c.row % 2 == 0) ? 0.0f : layout.radius;
     return {layout.left + layout.radius + shift + static_cast<float>(c.col) * 2.0f * layout.radius,

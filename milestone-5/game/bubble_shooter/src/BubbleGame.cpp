@@ -498,7 +498,6 @@ void BubbleGame::UpdateProjectile(float dt) {
     const SweepResult step = Sweep(board, layout, shot.center, shot.direction, limits);
     shot.center = step.position;
     shot.direction = step.direction;
-    shot.bounces += step.bounces;
     shot.traveled += step.traveled;
     if (step.stop == SweepResult::Stop::Bubble || step.stop == SweepResult::Stop::Ceiling) ResolveShot(step);
 }
@@ -725,7 +724,6 @@ void ScoreShot(ShotReport &report, int &combo) {
         report.multiplier = 0;
     }
     report.points = report.basePoints * report.multiplier;
-    report.comboAfter = combo;
 }
 
 // --- the aiming guide: the projectile's own sweep ---------------------------------------------
@@ -760,19 +758,25 @@ engine::GameObject *BubbleGame::SpawnFx(engine::Vec2 center, float size, const c
     return o;
 }
 
+bool BubbleGame::ShardFx(engine::Vec2 center, SDL_Color color, float size, float life, float minSpeed, uint32_t speedSpread,
+                         float lift) {
+    engine::GameObject *shard = SpawnFx(center, size, "fx_shard", color, 2);
+    if (!shard) return false;
+    shard->Add<Fx>(Fx::Type::Shard, life, size, 6.0f);
+    engine::RigidBody &body = shard->Add<engine::RigidBody>();
+    const float a = static_cast<float>(fxRng() % 360) * DEG;
+    const float speed = minSpeed + (speedSpread ? static_cast<float>(fxRng() % speedSpread) : 0.0f);
+    body.velocity = {std::cos(a) * speed, std::sin(a) * speed - lift};
+    body.gravity = true;
+    return true;
+}
+
 void BubbleGame::PopFx(engine::Vec2 center, SDL_Color color) {
     if (engine::GameObject *ring = SpawnFx(center, BUBBLE_DIAMETER, "fx_ring", color, 3)) {
         ring->Add<Fx>(Fx::Type::Ring, 0.30f, BUBBLE_DIAMETER, BUBBLE_DIAMETER * 1.8f, 230);
     }
     for (int i = 0; i < 3; ++i) {
-        engine::GameObject *shard = SpawnFx(center, 16.0f, "fx_shard", color, 2);
-        if (!shard) return;
-        shard->Add<Fx>(Fx::Type::Shard, 0.55f, 16.0f, 6.0f);
-        engine::RigidBody &body = shard->Add<engine::RigidBody>();
-        const float a = static_cast<float>(fxRng() % 360) * DEG;
-        const float speed = 160.0f + static_cast<float>(fxRng() % 160);
-        body.velocity = {std::cos(a) * speed, std::sin(a) * speed - 180.0f};
-        body.gravity = true;
+        if (!ShardFx(center, color, 16.0f, 0.55f, 160.0f, 160, 180.0f)) return;
     }
 }
 
@@ -787,13 +791,7 @@ void BubbleGame::ShatterFx(engine::Vec2 center) {
         ring->Add<Fx>(Fx::Type::Ring, 0.35f, BUBBLE_DIAMETER, BUBBLE_DIAMETER * 1.6f, 220);
     }
     for (int i = 0; i < 4; ++i) {
-        engine::GameObject *shard = SpawnFx(center, 14.0f, "fx_shard", GREY, 2);
-        if (!shard) return;
-        shard->Add<Fx>(Fx::Type::Shard, 0.7f, 14.0f, 6.0f);
-        engine::RigidBody &body = shard->Add<engine::RigidBody>();
-        const float a = static_cast<float>(fxRng() % 360) * DEG;
-        body.velocity = {std::cos(a) * 220.0f, std::sin(a) * 220.0f - 160.0f};
-        body.gravity = true;
+        if (!ShardFx(center, GREY, 14.0f, 0.7f, 220.0f, 0, 160.0f)) return;
     }
 }
 

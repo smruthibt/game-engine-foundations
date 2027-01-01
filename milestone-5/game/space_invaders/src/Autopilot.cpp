@@ -271,8 +271,8 @@ void DemoScript::BeforeUpdate(Game &game, double realSeconds) {
 
 void DemoScript::AfterDraw(SDL_Renderer *renderer) {
     if (pending.empty()) return;
-    if (engine::kit::SaveShot(renderer, prefix + pending)) taken.insert(pending);
-    else taken.insert(pending);   // do not retry every frame; the log says it failed
+    engine::kit::SaveShot(renderer, prefix + pending);
+    taken.insert(pending);   // even if it failed: the log says so, and it is not retried every frame
     pending.clear();
 }
 
