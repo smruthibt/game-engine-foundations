@@ -43,5 +43,3 @@ target_link_libraries(rerun_bench PRIVATE harness)
 
 add_executable(rerun_faults harness/faults.cpp)
 target_link_libraries(rerun_faults PRIVATE harness)
-
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)

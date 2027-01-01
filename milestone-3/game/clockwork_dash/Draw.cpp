@@ -399,7 +399,7 @@ void Draw(World &world,SDL_Renderer *r,const Camera &cam,int owner,bool connecte
     auto *me=Player(world,owner);
     const Racer *race=me?me->Get<Racer>():nullptr;
     const int checkpoint=race?race->checkpoint:0;
-    const float signs[]={70,2020,3860,5540};
+    const float signs[]={70,CHECKPOINT_X[0],CHECKPOINT_X[1],CHECKPOINT_X[2]};
     const char *names[]={"THE FOUNDRY","GEARWORKS","HIGH VOLTAGE","LAST SHIFT"};
     for(int i=0;i<4;++i) {
         const float x=signs[i]-cam.position.x;
@@ -477,7 +477,7 @@ void Draw(World &world,SDL_Renderer *r,const Camera &cam,int owner,bool connecte
         Additive(r,[&] { Rect(r,50,108,progress,9,Alpha(CYAN,40)); });
         Rect(r,50,111,progress,3,CYAN);
     }
-    for(float cp:{2020.0f,3860.0f,5540.0f}) Circle(r,50+1500*cp/LEVEL_WIDTH,112,4,MUTED);
+    for(float cp:CHECKPOINT_X) Circle(r,50+1500*cp/LEVEL_WIDTH,112,4,MUTED);
     world.Each<Racer,Transform,NetIdentity>([&](GameObject &,Racer &,Transform &t,NetIdentity &n) {
         const float x=50+1500*t.Center().x/LEVEL_WIDTH;
         Circle(r,x,112,n.owner==owner?7:5,TEXT); Circle(r,x,112,n.owner==owner?5:3,PlayerColor(n.owner));

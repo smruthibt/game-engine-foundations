@@ -46,11 +46,9 @@ int RunOracle(const Options &o) {
     // floor (collisions with platforms) and how often they respawn.
     const ObjectId floorId = 1;
     long long platformTicks = 0, airTicks = 0, jumpsStarted = 0;
-    std::vector<int> deathsBefore;
     const long long final = o.FinalBlock();
     for (long long b = 1; b <= final; ++b) {
         for (long long t = 2 * b - 1; t <= 2 * b; ++t) {
-            std::vector<float> vy;
             world.Each<InputState, NetIdentity>([&](GameObject &, InputState &in, NetIdentity &n) {
                 in.buttons = scenario->Buttons(n.owner, b);
             });

@@ -108,10 +108,6 @@ def load(name):
     return cdir, manifest, rows, ledger
 
 
-def cond_key(r):
-    return (r["sweep"], r["level"])
-
-
 def cond_label(sweep, level):
     return {"baseline": "baseline (100 moving, 100 static, 2 players)", "moving": f"{level} moving", "static": f"{level} static",
             "players": f"{level} players", "clients": f"{level} clients", "density": f"{level}% changed"}.get(sweep, f"{sweep} {level}")

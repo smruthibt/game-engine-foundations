@@ -934,7 +934,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("create")
     p.add_argument("--name", required=True)
-    p.add_argument("--purpose", default="final rerun campaign per final_benchmark_plan.md")
+    p.add_argument("--purpose", default="benchmark campaign for the Milestone 3 report")
     p = sub.add_parser("run")
     p.add_argument("--name", required=True)
     p.add_argument("--suites")

@@ -8,11 +8,13 @@ constexpr float LEVEL_WIDTH = 6400.0f;
 constexpr float LEVEL_HEIGHT = 900.0f;
 constexpr float FLOOR_Y = 740.0f;
 constexpr int CHECKPOINTS = 3;
+constexpr float CHECKPOINT_X[CHECKPOINTS] = {2020, 3860, 5540}; // left edges, in order
 constexpr int DEFAULT_PORT = 8650;
 constexpr uint32_t RESTART = 1u << 8;
 constexpr float RUNNER_WIDTH = 44.0f;
 constexpr float RUNNER_HEIGHT = 60.0f;
 constexpr float BOOST_SECONDS = 7.0f;
+constexpr float STOMPED_SECONDS = 0.6f; // how long a stomped runner shows it lost its boost
 
 // Game-owned components extend the engine registry; engine code is unchanged.
 struct Racer : engine::Component {
@@ -114,7 +116,7 @@ void Restart(engine::World &world, engine::GameObject &player);
 void UpdateHazards(engine::World &world, double seconds);
 bool HitsHazard(const engine::Transform &player, const engine::Transform &area, const Hazard &hazard);
 void GiveBoost(engine::GameObject &player, float remaining = BOOST_SECONDS);
-void RemoveBoost(engine::GameObject &player);
+void EndBoost(engine::GameObject &player);
 void ResolveCourse(engine::World &world, const engine::ObjectFilter &authority = {}, const CourseEvents &events = {});
 void Step(engine::World &world, float dt, double &seconds,
           const engine::ObjectFilter &authority = {}, const CourseEvents &events = {});

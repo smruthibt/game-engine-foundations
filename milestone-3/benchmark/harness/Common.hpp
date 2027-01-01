@@ -84,7 +84,7 @@ struct Options {
     // Acknowledgement-only messages (and relay credit updates) are batched:
     // sent once unacknowledged progress reaches half the window, or when an
     // endpoint has nothing left to produce. With a window of at least 3
-    // blocks this cannot deadlock (see METHODOLOGY.md).
+    // blocks this cannot deadlock.
     int AckBatch() const { return Window() / 2 > 1 ? Window() / 2 : 1; }
     std::string Describe() const;
 };

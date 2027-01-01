@@ -74,7 +74,6 @@ private:
     std::vector<int64_t> ackedForward;    // what our last upstream message reported
     int64_t ackedWorld = -1;
     int64_t credit = 0;
-    uint32_t upSeqData = 0;
     long long ackOnly = 0;
 };
 
@@ -292,7 +291,6 @@ bool Client::Produce(long long b, uint8_t phase, std::string &err) {
     const std::string message = EncodeData(up, world, static_cast<uint32_t>(b), OwnedBy(opts.id), f, o, times[phase], phase);
     input.buttons = keep;   // sending inputs: the world keeps the server's copy
     if (!SendUp(f, message, &o.c[phase], err)) return false;
-    ++upSeqData;
     ++blocksProduced[phase];
     if (b == opts.FinalBlock()) tProducedFinal = NowNs();
     if (opts.killAtBlock >= 0 && b == opts.killAtBlock) _exit(9);   // fault fixture: vanish mid-run

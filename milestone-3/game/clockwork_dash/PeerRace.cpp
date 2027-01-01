@@ -82,13 +82,13 @@ void PeerCourse::Reconcile(const std::vector<Peer::Event> &events, int64_t now) 
     for (const auto &[id, old] : winners) {
         const auto next = claims.find(id);
         if (session && old.owner == owner && next != claims.end() && old.Order() != next->second.Order()
-            && session->boostToken == old.seq) RemoveBoost(*me);
+            && session->boostToken == old.seq) EndBoost(*me);
     }
     std::vector<Claim> localAwards;
     for (const auto &[id, claim] : claims) {
         auto &potion = *world.Find(id)->Get<PotionPlatform>();
         potion.opened = potion.taken = true;
-        if (claim.owner == owner && awards.emplace(claim.owner, claim.seq).second) localAwards.push_back(claim);
+        if (claim.owner == owner && awards.insert(claim.seq).second) localAwards.push_back(claim);
     }
     std::sort(localAwards.begin(), localAwards.end(), [](const Claim &a, const Claim &b) { return a.Order() < b.Order(); });
     for (const auto &claim : localAwards) {
@@ -110,8 +110,8 @@ void PeerCourse::Reconcile(const std::vector<Peer::Event> &events, int64_t now) 
         if (!(in >> kind) || kind != "stomp" || !(in >> target >> process >> run >> token)) continue;
         if (session && target == owner && process == session->session && run == session->run
             && token != 0 && token == session->boostToken) {
-            RemoveBoost(*me);
-            me->Get<Boost>()->stomped = 0.6f;
+            EndBoost(*me);
+            me->Get<Boost>()->stomped = STOMPED_SECONDS;
         }
     }
 }

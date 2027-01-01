@@ -1,4 +1,4 @@
-#include "Game.hpp"
+#include "test_helpers.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -9,14 +9,7 @@
 using namespace engine;
 using namespace clockwork;
 namespace {
-int failures=0;
-void Check(bool ok,const char *name) { std::printf("%s %s\n",ok?"PASS":"FAIL",name); if(!ok) ++failures; }
 bool Near(float a,float b) { return std::fabs(a-b)<0.02f; }
-void MoveTo(GameObject &p,float x,float y=FLOOR_Y-60) {
-    p.Get<Transform>()->position={x,y};
-    p.Get<RigidBody>()->velocity={0,0};
-    p.Get<RigidBody>()->ground=NO_OBJECT;
-}
 GameObject *Kind(World &w,const char *kind) {
     GameObject *found=nullptr;
     w.Each<Transform>([&](GameObject &o,Transform &) { if(!found&&o.Kind()==kind) found=&o; });
@@ -29,7 +22,7 @@ void EarnCheckpoint(World &w,GameObject &p,int order) {
 // Leaves the runner flush under the first ledge, as physics does after a rising hit.
 GameObject &UnderLedge(World &w,GameObject &p) {
     auto &ledge=*Kind(w,"platform"); const auto &lt=*ledge.Get<Transform>();
-    MoveTo(p,lt.Center().x-22,lt.Bottom()); p.Get<RigidBody>()->grounded=false;
+    MoveTo(p,lt.Center().x-RUNNER_WIDTH/2,lt.Bottom()); p.Get<RigidBody>()->grounded=false;
     return ledge;
 }
 // Stands the runner at x on a surface whose top is `top`, then jumps holding `dir`
@@ -37,7 +30,7 @@ GameObject &UnderLedge(World &w,GameObject &p) {
 ObjectId Hop(World &w,GameObject &p,float x,float top,float hold,uint32_t dir=InputState::Right) {
     auto &k=*p.Get<Knockback>(); k.remaining=k.cooldown=0;
     auto &in=*p.Get<InputState>(); auto &body=*p.Get<RigidBody>();
-    double clock=0; MoveTo(p,x,top-60); in.buttons=0;
+    double clock=0; MoveTo(p,x,top-RUNNER_HEIGHT); in.buttons=0;
     for(int i=0;i<4;++i) Step(w,1.0f/120,clock);
     for(int i=0;i<240;++i) {
         in.buttons=(i==0?InputState::Jump:0u)|(i<hold*120?dir:0u);
@@ -60,7 +53,7 @@ bool LandsOn(World &w,GameObject &p,const GameObject &ledge,uint32_t dir) {
 void Drink(World &w,GameObject &p,GameObject &platform) {
     platform.Get<PotionPlatform>()->opened=true;
     const auto &lt=*platform.Get<Transform>();
-    MoveTo(p,PotionArea(lt).Left(),lt.Top()-60); ResolveCourse(w);
+    MoveTo(p,PotionArea(lt).Left(),lt.Top()-RUNNER_HEIGHT); ResolveCourse(w);
 }
 std::vector<GameObject *> PotionPlatforms(World &w) {
     std::vector<GameObject *> found; w.Each<PotionPlatform>([&](GameObject &o,PotionPlatform &) { found.push_back(&o); });
@@ -90,7 +83,7 @@ int main() {
         GameObject *platform=nullptr; int index=0;
         ride.Each<PathMover>([&](GameObject &o,PathMover &) { if(o.Kind()=="mover"&&index++==selected) platform=&o; });
         const auto &pt=*platform->Get<Transform>();
-        MoveTo(rider,pt.Left()+60,pt.Top()-60);
+        MoveTo(rider,pt.Left()+60,pt.Top()-RUNNER_HEIGHT);
         systems::StepPhysics(ride,1.0f/120,PhysicsSettings{},OwnedBy(0));
         double clock=0;
         for(int i=0;i<120;++i) Step(ride,1.0f/120,clock);
@@ -127,7 +120,7 @@ int main() {
     Transform corner(saw.Get<Transform>()->Left()-5,saw.Get<Transform>()->Top()-5,7,7);
     Check(!HitsHazard(corner,*saw.Get<Transform>(),*saw.Get<Hazard>()),"saw collision is circular, not its empty bounding-box corners");
     const auto &electric=*Kind(w,"electric")->Get<Transform>();
-    ra.protection=0; MoveTo(a,electric.Left(),electric.Bottom()-60);
+    ra.protection=0; MoveTo(a,electric.Left(),electric.Bottom()-RUNNER_HEIGHT);
     UpdateHazards(w,1); ResolveCourse(w);
     Check(a.Get<Respawn>()->deaths==2,"electric barrier is passable while off");
     UpdateHazards(w,2.5); ResolveCourse(w);
@@ -162,7 +155,7 @@ int main() {
         double clock=0;
         rp.elapsed=12; rp.checkpoint=1; p.Get<Respawn>()->spawnIndex=101;
         rp.protection=1e6f; // a saw patrols nearby; this block tests ledges only
-        MoveTo(p,lt.Center().x-22); in.buttons=0; Step(arena,0.05f,clock);
+        MoveTo(p,lt.Center().x-RUNNER_WIDTH/2); in.buttons=0; Step(arena,0.05f,clock);
         const float start=p.Get<Transform>()->Left();
         bool bumped=false,below=true,landed=false,held=true; float shove=0,flash=0;
         for(int i=0;i<120;++i) {
@@ -215,16 +208,16 @@ int main() {
             in.buttons=buttons;
             for(int i=0;i<static_cast<int>(seconds*120+0.5f);++i) { Step(arena,1.0f/120,clock); since+=1.0f/120; }
         };
-        MoveTo(p,lt.Center().x-22); run(0,0.05f);
+        MoveTo(p,lt.Center().x-RUNNER_WIDTH/2); run(0,0.05f);
         for(int i=0;i<90&&!state.opened;++i) run(i==0?InputState::Jump:0u,1.0f/120);
         Check(state.opened&&!state.taken&&boost.remaining==0,"bumping a potion platform from below opens it and reveals the potion");
         const Transform area=PotionArea(lt);
-        MoveTo(p,area.Left()-50,lt.Top()-60); run(0,0.05f);
+        MoveTo(p,area.Left()-50,lt.Top()-RUNNER_HEIGHT); run(0,0.05f);
         for(int i=0;i<60&&!state.taken;++i) run(InputState::Right,1.0f/120);
         since=0;
         Check(state.taken&&boost.remaining>6.9f&&Near(pt.size.x,RUNNER_WIDTH*1.25f)&&Near(pt.size.y,RUNNER_HEIGHT*1.25f)&&Near(pt.Bottom(),lt.Top()),
               "touching the potion drinks it: the runner grows 1.25x about its feet");
-        MoveTo(q,area.Left(),lt.Top()-60); ResolveCourse(arena);
+        MoveTo(q,area.Left(),lt.Top()-RUNNER_HEIGHT); ResolveCourse(arena);
         Check(q.Get<Boost>()->remaining==0,"each potion can be drunk only once");
         MoveTo(p,5600,FLOOR_Y-pt.size.y); run(0,0.05f);
         const float from=pt.Left(); run(InputState::Right,0.5f);

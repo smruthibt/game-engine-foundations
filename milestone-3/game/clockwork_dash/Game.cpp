@@ -52,6 +52,7 @@ constexpr float STOMP_BOUNCE = 520;
 // A fall covers at most maxFallSpeed / 120 (about 12px) per step, and the runner
 // underneath may be rising too; a stomp is a stomper's feet inside this band.
 constexpr float STOMP_WINDOW = 20;
+constexpr float RESPAWN_PROTECTION = 0.75f; // seconds hazards ignore a runner who just respawned
 
 GameObject &Box(World &w, const char *kind, float x, float y, float width, float height, SDL_Color color) {
     GameObject &o = w.Create(kind);
@@ -62,7 +63,7 @@ GameObject &Box(World &w, const char *kind, float x, float y, float width, float
 }
 void Spawn(World &w, int index, float x) {
     GameObject &o = w.Create("spawn");
-    o.Add<Transform>(x, FLOOR_Y - 60, 44, 60);
+    o.Add<Transform>(x, FLOOR_Y - RUNNER_HEIGHT, RUNNER_WIDTH, RUNNER_HEIGHT);
     o.Add<SpawnPoint>(index);
     o.Add<NetIdentity>(); // deliberately no Renderable
 }
@@ -85,6 +86,8 @@ void Barrier(World &w, float x, float offset) {
     auto &h = o.Add<Hazard>(); h.type = Hazard::Type::Electric; h.offset = offset;
     o.Add<Collider>(Collider::Type::Trigger);
 }
+// Whether this process simulates the object; an empty filter means all of them.
+bool Simulates(const ObjectFilter &authority, const GameObject &o) { return !authority || authority(o); }
 bool Running(const GameObject &o) {
     const auto *r = o.Get<Racer>();
     return r && r->countdown <= 0 && !r->finished;
@@ -96,11 +99,6 @@ void Resize(GameObject &p, float scale) {
     t.position.x += (t.size.x - width) / 2;
     t.position.y += t.size.y - height;
     t.size = {width, height};
-}
-void EndBoost(GameObject &p) {
-    if (auto *b = p.Get<Boost>()) b->remaining = 0;
-    if (auto *session = p.Get<PeerSession>()) session->boostToken = 0;
-    Resize(p, 1);
 }
 // Respawns, restarts and finishing end any push back and boost.
 void ClearEffects(GameObject &p) {
@@ -153,7 +151,7 @@ void ResolveStomps(World &w, const ObjectFilter &authority, const CourseEvents &
     std::vector<GameObject *> runners;
     w.Each<Racer>([&](GameObject &o, Racer &) { if (Running(o)) runners.push_back(&o); });
     for (auto *stomper : runners) {
-        if (authority && !authority(*stomper)) continue;
+        if (!Simulates(authority, *stomper)) continue;
         auto &body = *stomper->Get<RigidBody>();
         if (body.velocity.y <= 0) continue;
         const auto &feet = *stomper->Get<Transform>();
@@ -166,7 +164,7 @@ void ResolveStomps(World &w, const ObjectFilter &authority, const CourseEvents &
             body.ground = NO_OBJECT;
             if (events.stomp) { events.stomp(*stomper, *under); break; }
             auto &boost = *under->Get<Boost>();
-            if (boost.remaining > 0) { EndBoost(*under); boost.stomped = 0.6f; }
+            if (boost.remaining > 0) { EndBoost(*under); boost.stomped = STOMPED_SECONDS; }
             break;
         }
     }
@@ -178,7 +176,11 @@ void GiveBoost(GameObject &p, float remaining) {
     p.Get<Boost>()->remaining = remaining;
 }
 
-void RemoveBoost(GameObject &p) { EndBoost(p); }
+void EndBoost(GameObject &p) {
+    if (auto *b = p.Get<Boost>()) b->remaining = 0;
+    if (auto *session = p.Get<PeerSession>()) session->boostToken = 0;
+    Resize(p, 1);
+}
 
 void BuildCourse(World &w) {
     // Four distinct workshop decks separated by pits that require timing jumps.
@@ -207,11 +209,10 @@ void BuildCourse(World &w) {
     MovingPlatform(w, 5310, 610, 0, 110, 3.6f);
 
     for (int i = 0; i < 4; ++i) Spawn(w, i, 90.0f + 56 * i);
-    const float checks[] = {2020, 3860, 5540};
     for (int i = 0; i < CHECKPOINTS; ++i) {
-        Spawn(w, 101 + i, checks[i] + 50);
+        Spawn(w, 101 + i, CHECKPOINT_X[i] + 50);
         auto &o = w.Create("checkpoint");
-        o.Add<Transform>(checks[i], FLOOR_Y - 210, 140, 210);
+        o.Add<Transform>(CHECKPOINT_X[i], FLOOR_Y - 210, 140, 210);
         o.Add<NetIdentity>(); // invisible progress trigger; no Renderable
         auto &c = o.Add<Checkpoint>(); c.order = i + 1; c.spawn = 101 + i;
         o.Add<Collider>(Collider::Type::Trigger);
@@ -309,15 +310,15 @@ bool HitsHazard(const Transform &player, const Transform &area, const Hazard &h)
 
 void ResolveCourse(World &w, const ObjectFilter &authority, const CourseEvents &events) {
     // The built-in death-zone system handles pits and resets velocity/grounding.
-    const auto pitDeaths = systems::ApplyDeathZones(w, [&](const GameObject &o) { return Running(o) && (!authority || authority(o)); });
+    const auto pitDeaths = systems::ApplyDeathZones(w, [&](const GameObject &o) { return Running(o) && Simulates(authority, o); });
     for (auto &event : pitDeaths) {
         auto &p = *w.Find(event.object);
-        p.Get<Racer>()->protection = 0.75f;
+        p.Get<Racer>()->protection = RESPAWN_PROTECTION;
         ClearEffects(p);
     }
 
     w.Each<Racer, Transform, Respawn>([&](GameObject &p, Racer &r, Transform &t, Respawn &respawn) {
-        if (!Running(p) || (authority && !authority(p))) return;
+        if (!Running(p) || !Simulates(authority, p)) return;
         bool hit = false;
         if (r.protection <= 0) {
             w.Each<Transform, Hazard>([&](GameObject &, Transform &area, Hazard &h) {
@@ -326,7 +327,7 @@ void ResolveCourse(World &w, const ObjectFilter &authority, const CourseEvents &
         }
         if (hit) {
             if (systems::PlaceAtSpawn(w, p, respawn.spawnIndex)) {
-                ++respawn.deaths; r.protection = 0.75f; ClearEffects(p);
+                ++respawn.deaths; r.protection = RESPAWN_PROTECTION; ClearEffects(p);
             }
             return; // at most one death per player per step
         }
@@ -356,23 +357,23 @@ void Step(World &w, float dt, double &seconds, const ObjectFilter &authority, co
         UpdateHazards(w, seconds);
         w.Each<Impact>([&](GameObject &, Impact &hit) { hit.amount = std::max(0.0f, hit.amount - h * 4); });
         w.Each<Knockback>([&](GameObject &p, Knockback &k) {
-            if (authority && !authority(p)) return;
+            if (!Simulates(authority, p)) return;
             k.remaining = std::max(0.0f, k.remaining - h);
             k.cooldown = std::max(0.0f, k.cooldown - h);
         });
         w.Each<Boost>([&](GameObject &p, Boost &b) {
-            if (authority && !authority(p)) return;
+            if (!Simulates(authority, p)) return;
             b.stomped = std::max(0.0f, b.stomped - h);
             if (b.remaining > 0 && (b.remaining -= h) <= 0) EndBoost(p);
         });
         // The boost speeds up running on the ground only; in the air a jump keeps its
         // normal reach, so pits still need the moving platforms.
         w.Each<Boost, PlatformerController, RigidBody>([&](GameObject &p, Boost &b, PlatformerController &pc, RigidBody &body) {
-            if (authority && !authority(p)) return;
+            if (!Simulates(authority, p)) return;
             pc.moveSpeed = b.remaining > 0 && body.grounded ? RUN_SPEED * BOOST_SPEED : RUN_SPEED;
         });
         w.Each<Racer, InputState>([&](GameObject &p, Racer &r, InputState &in) {
-            if (authority && !authority(p)) return;
+            if (!Simulates(authority, p)) return;
             const bool restart = (in.buttons & RESTART) != 0;
             if (restart && !r.restartHeld) Restart(w, p);
             r.restartHeld = restart;
@@ -382,16 +383,16 @@ void Step(World &w, float dt, double &seconds, const ObjectFilter &authority, co
         });
         systems::ApplyControllers(w, [&](const GameObject &o) {
             const auto *k = o.Get<Knockback>();
-            return (!authority || authority(o)) && Running(o) && (!k || k->remaining <= 0);
+            return Simulates(authority, o) && Running(o) && (!k || k->remaining <= 0);
         });
         // The controller normally writes horizontal velocity every tick; a bumped
         // runner instead drops straight down under the engine's gravity and collisions.
         w.Each<Knockback, RigidBody>([&](GameObject &p, Knockback &k, RigidBody &body) {
-            if ((!authority || authority(p)) && Running(p) && k.remaining > 0) body.velocity.x = 0;
+            if (Simulates(authority, p) && Running(p) && k.remaining > 0) body.velocity.x = 0;
         });
-        systems::StepPhysics(w, h, PhysicsSettings{}, [&](const GameObject &o) { return Running(o) && (!authority || authority(o)); });
+        systems::StepPhysics(w, h, PhysicsSettings{}, [&](const GameObject &o) { return Running(o) && Simulates(authority, o); });
         w.Each<Racer, Transform>([&](GameObject &p, Racer &, Transform &t) {
-            if (authority && !authority(p)) return;
+            if (!Simulates(authority, p)) return;
             t.position.x = std::clamp(t.position.x, 0.0f, LEVEL_WIDTH - t.size.x);
         });
         ResolveCourse(w, authority, events);

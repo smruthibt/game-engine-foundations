@@ -1,4 +1,4 @@
-#include "Game.hpp"
+#include "test_helpers.hpp"
 #include "engine/Engine.hpp"
 #include "engine/Network.hpp"
 
@@ -13,8 +13,6 @@
 using namespace engine;
 using namespace clockwork;
 namespace {
-int failures=0;
-void Check(bool ok,const char *name) { std::printf("%s %s\n",ok?"PASS":"FAIL",name); if(!ok) ++failures; }
 bool Wait(const std::function<bool()> &condition,int ms=3000) {
     const auto deadline=std::chrono::steady_clock::now()+std::chrono::milliseconds(ms);
     do { if(condition()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(8)); } while(std::chrono::steady_clock::now()<deadline);
@@ -46,7 +44,6 @@ struct ClientRunner {
     ~ClientRunner() { Stop(); }
     bool Read(const std::function<bool(World &)> &predicate) { std::lock_guard<std::mutex> lock(mutex); return predicate(scene.GetWorld()); }
 };
-int Players(World &w) { int count=0; w.Each<Racer>([&](GameObject &,Racer &) { ++count; }); return count; }
 
 void Round(int port,NetOptions options) {
     std::printf("\nNETWORK %s\n",options.Describe().c_str());
@@ -85,7 +82,7 @@ void Round(int port,NetOptions options) {
                     if(centre==0||t.Left()<left) { left=t.Left(); centre=t.Center().x; }
                 });
                 auto *p=Player(server.GetWorld(),id);
-                p->Get<Transform>()->position={centre-22,FLOOR_Y-60};
+                p->Get<Transform>()->position={centre-RUNNER_WIDTH/2,FLOOR_Y-RUNNER_HEIGHT};
                 p->Get<RigidBody>()->velocity={0,0};
             }
             clients[0]->buttons=InputState::Jump;

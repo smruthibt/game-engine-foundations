@@ -27,7 +27,8 @@ private:
     int owner;
     std::function<void(const std::string &)> append;
     std::set<engine::ObjectId> requested;
-    std::set<std::pair<int, int64_t>> seenBumps, awards;
+    std::set<std::pair<int, int64_t>> seenBumps; // owner and event number
+    std::set<int64_t> awards;                    // this runner's own claims already honoured
     std::map<engine::ObjectId, Claim> winners;
 };
 

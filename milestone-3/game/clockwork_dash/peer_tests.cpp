@@ -1,4 +1,5 @@
 #include "PeerRace.hpp"
+#include "test_helpers.hpp"
 #include "engine/Network.hpp"
 
 #include <chrono>
@@ -9,23 +10,13 @@
 using namespace engine;
 using namespace clockwork;
 namespace {
-int failures = 0;
-void Check(bool ok, const char *name) {
-    std::printf("%s %s\n", ok ? "PASS" : "FAIL", name);
-    if (!ok) ++failures;
-}
-int Players(World &w) {
-    int count = 0; w.Each<Racer>([&](GameObject &, Racer &) { ++count; }); return count;
-}
 GameObject &Potion(World &w) {
     GameObject *result = nullptr;
     w.Each<PotionPlatform>([&](GameObject &p, PotionPlatform &) { if (!result) result = &p; });
     return *result;
 }
 void Move(GameObject &p, float x, float y = FLOOR_Y - RUNNER_HEIGHT) {
-    p.Get<Transform>()->position = {x, y};
-    p.Get<RigidBody>()->velocity = {0, 0};
-    p.Get<RigidBody>()->ground = NO_OBJECT;
+    MoveTo(p, x, y);
     p.Get<RigidBody>()->grounded = false;
 }
 // Four independent worlds using the exact owner-filtered simulation, event

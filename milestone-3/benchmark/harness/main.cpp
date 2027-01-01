@@ -2,7 +2,7 @@
 //
 //   rerun_bench coordinator|server|client|peer|oracle [--flag value]...
 //
-// See tools/campaign.py, which launches and validates runs, and METHODOLOGY.md.
+// See tools/campaign.py, which launches and validates runs.
 #include "Endpoint.hpp"
 
 #include <cstdio>

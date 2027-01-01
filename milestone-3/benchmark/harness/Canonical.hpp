@@ -31,7 +31,6 @@ void WriteCheckpoint(std::FILE *out, long long block, const engine::World &world
 class OracleFile {
 public:
     bool Load(const std::string &path, std::string &error);
-    bool Has(long long block) const { return blocks.count(block) != 0; }
 
     struct Line {
         int owner = -1;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Primary-suite tables for REPORT.md.
+"""Primary-suite tables for the report.
 
     python3 benchmark/tools/report_tables.py --name NAME
 
@@ -13,7 +13,7 @@ import argparse
 import json
 from collections import defaultdict
 
-from analyze import RESULTS, cond_label, describe, fmt, load, paired
+from analyze import RESULTS, describe, fmt, load, paired
 
 COMPARISONS = ["information", "representation", "update", "topology"]
 SWEEP_ORDER = [("moving", 10), ("moving", 100), ("moving", 500), ("static", 10), ("static", 100), ("static", 500),

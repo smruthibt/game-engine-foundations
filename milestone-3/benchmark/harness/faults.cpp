@@ -1,4 +1,4 @@
-// rerun_faults: in-process delta and fault acceptance tests (plan section 7).
+// rerun_faults: in-process delta and fault acceptance tests.
 //
 // Faults are injected at the application-message boundary: real engine
 // snapshots, framed exactly as in a benchmark run, delivered to a consumer
