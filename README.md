@@ -14,11 +14,11 @@ Invaders.
 
 ## What's here
 
-- **Milestone 1:** Neon Grave Escape, a platformer. The engine had basic physics, input and collision.
-- **Milestone 2:** Towerfall, a multiplayer archery game. We added networking and timelines.
-- **Milestone 3:** Clockwork Dash, a multiplayer platform race. We moved to a component-based object model.
-- **Milestone 4:** Clockwork Dash again, now with events and replays.
-- **Milestone 5:** Bubble Shooter and Invaders. We added memory management.
+- **[Milestone 1](milestone-1):** Neon Grave Escape, a platformer. The engine had basic physics, input and collision.
+- **[Milestone 2](milestone-2):** Towerfall, a multiplayer archery game. We added networking and timelines.
+- **[Milestone 3](milestone-3):** Clockwork Dash, a multiplayer platform race. We moved to a component-based object model.
+- **[Milestone 4](milestone-4):** Clockwork Dash again, now with events and replays.
+- **[Milestone 5](milestone-5):** Bubble Shooter and Invaders. We added memory management.
 
 Each folder has the engine as it was at that point, the team's engine write-up and my report.
 
@@ -26,9 +26,9 @@ The [web](web) folder builds the browser versions of the games and the site they
 
 ## Running the games
 
-All 5 games run [in the browser](https://smruthibt.github.io/game-engine-foundations/), with nothing to install. Towerfall and Clockwork Dash
-are solo only there. For multiplayer, or to run any game on your own computer, build them like
-this.
+All 5 games run [in the browser](https://smruthibt.github.io/game-engine-foundations/), with
+nothing to install. Towerfall and Clockwork Dash are solo only there. For multiplayer, or to run
+any game on your own computer, build them like this.
 
 On a Mac, install these first:
 
@@ -57,7 +57,28 @@ cmake --build build
 Then start the game:
 
 - Milestone 1: `./build/neon_grave_escape`
-- Milestone 2: `./build/game/towerfall --mode solo`
+- Milestone 2: `./build/game/towerfall`
 - Milestones 3 and 4: `./build/clockwork_dash`
+
+### Multiplayer
+
+Towerfall and Clockwork Dash can have up to 4 players, each in their own window. Start the server
+in one terminal, then run the client command in a new terminal for each player.
+
+Towerfall, from `milestone-2`:
+
+```sh
+./build/game/towerfall --mode server
+./build/game/towerfall --mode client
+```
+
+Clockwork Dash, from `milestone-4`:
+
+```sh
+./build/clockwork_dash server
+./build/clockwork_dash client
+```
+
+## Controls and rules
 
 The controls and rules for each game are in [HOW_TO_PLAY.md](HOW_TO_PLAY.md).
