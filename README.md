@@ -22,6 +22,8 @@ Invaders.
 
 Each folder has the engine as it was at that point, the team's engine write-up and my report.
 
+The [web](web) folder builds the browser versions of the games and the site they're on.
+
 ## Running the games
 
 All 5 games run [in the browser](https://smruthibt.github.io/game-engine-foundations/), with nothing to install. Towerfall and Clockwork Dash

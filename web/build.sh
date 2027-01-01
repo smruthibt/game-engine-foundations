@@ -7,6 +7,7 @@ cd "$(dirname "$0")"
 emcmake cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j 4
 
+rm -rf dist
 mkdir -p dist/games dist/img dist/fonts
 cp site/*.html site/*.css site/*.js dist/
 cp site/img/* dist/img/

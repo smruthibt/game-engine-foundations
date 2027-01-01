@@ -1,6 +1,7 @@
 # Browser builds of the games (solo play only). Use web/build.sh.
-# The milestone sources are compiled unchanged; web/shims replaces what a
-# browser does not have.
+# The milestone sources are compiled as they are, except for one edit to
+# Milestone 2's Engine.cpp, explained below. web/shims replaces what a browser
+# does not have.
 cmake_minimum_required(VERSION 3.16)
 project(GameEngineFoundationsWeb CXX)
 
@@ -14,6 +15,19 @@ get_filename_component(REPO "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 
 add_compile_options(--use-port=sdl3 -fexceptions)
 add_link_options(--use-port=sdl3 -fexceptions)
+
+# Builds the engine in DIR, using the shims and any extra files given in place
+# of the engine's own files with the same names.
+function(add_web_engine NAME DIR)
+    set(REPLACEMENTS shims/Network.cpp shims/JobSystem.cpp ${ARGN})
+    file(GLOB SOURCES "${DIR}/src/*.cpp")
+    foreach(FILE ${REPLACEMENTS})
+        get_filename_component(FILE_NAME "${FILE}" NAME)
+        list(REMOVE_ITEM SOURCES "${DIR}/src/${FILE_NAME}")
+    endforeach()
+    add_library(${NAME} STATIC ${SOURCES} ${REPLACEMENTS})
+    target_include_directories(${NAME} PUBLIC "${DIR}/include" shims)
+endfunction()
 
 function(add_web_game NAME ENGINE)
     add_executable(${NAME} ${ARGN} shims/FramePacing.cpp)
@@ -43,36 +57,19 @@ if(NOT PATCHED MATCHES "gameTime, nullptr" OR NOT PATCHED MATCHES "if \\(backgro
     message(FATAL_ERROR "milestone-2/src/Engine.cpp has changed; update the web build's edits")
 endif()
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/m2/Engine.cpp" CONTENT "${PATCHED}")
-file(GLOB ENGINE_M2_SOURCES "${REPO}/milestone-2/src/*.cpp")
-list(REMOVE_ITEM ENGINE_M2_SOURCES
-    "${REPO}/milestone-2/src/Engine.cpp"
-    "${REPO}/milestone-2/src/Network.cpp"
-    "${REPO}/milestone-2/src/JobSystem.cpp")
-add_library(engine_m2 STATIC ${ENGINE_M2_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/m2/Engine.cpp"
-    shims/Network.cpp shims/JobSystem.cpp)
-target_include_directories(engine_m2 PUBLIC "${REPO}/milestone-2/include" shims)
+add_web_engine(engine_m2 "${REPO}/milestone-2" "${CMAKE_CURRENT_BINARY_DIR}/m2/Engine.cpp")
 target_compile_definitions(engine_m2 PRIVATE WEB_ENGINE_M2)
 file(GLOB TOWERFALL_SOURCES "${REPO}/milestone-2/game/src/*.cpp")
 add_web_game(towerfall engine_m2 ${TOWERFALL_SOURCES})
 
 # Milestone 4
-file(GLOB ENGINE_M4_SOURCES "${REPO}/milestone-4/engine/src/*.cpp")
-list(REMOVE_ITEM ENGINE_M4_SOURCES
-    "${REPO}/milestone-4/engine/src/Network.cpp"
-    "${REPO}/milestone-4/engine/src/JobSystem.cpp")
-add_library(engine_m4 STATIC ${ENGINE_M4_SOURCES} shims/Network.cpp shims/JobSystem.cpp)
-target_include_directories(engine_m4 PUBLIC "${REPO}/milestone-4/engine/include" shims)
+add_web_engine(engine_m4 "${REPO}/milestone-4/engine")
 file(GLOB CLOCKWORK_SOURCES "${REPO}/milestone-4/game/clockwork_dash/*.cpp")
 list(FILTER CLOCKWORK_SOURCES EXCLUDE REGEX "tests\\.cpp$")
 add_web_game(clockwork_dash engine_m4 ${CLOCKWORK_SOURCES})
 
 # Milestone 5
-file(GLOB ENGINE_M5_SOURCES "${REPO}/milestone-5/engine/src/*.cpp")
-list(REMOVE_ITEM ENGINE_M5_SOURCES
-    "${REPO}/milestone-5/engine/src/Network.cpp"
-    "${REPO}/milestone-5/engine/src/JobSystem.cpp")
-add_library(engine_m5 STATIC ${ENGINE_M5_SOURCES} shims/Network.cpp shims/JobSystem.cpp)
-target_include_directories(engine_m5 PUBLIC "${REPO}/milestone-5/engine/include" shims)
+add_web_engine(engine_m5 "${REPO}/milestone-5/engine")
 
 foreach(GAME bubble_shooter space_invaders)
     file(GLOB GAME_SOURCES "${REPO}/milestone-5/game/${GAME}/src/*.cpp")

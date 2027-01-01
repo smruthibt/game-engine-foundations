@@ -30,6 +30,7 @@ See the [README](README.md) for how to build and start each game.
 | Up/Down | Tilt the bow |
 | Enter | Shoot (hold to keep firing) |
 | P | Pause |
+| R | Restart (solo only) |
 | Shift + 1/2/3 | Half, normal or double speed |
 | Up + Down together | Options |
 | H | In-game guide |
